@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Verträge">
+<meta name="theme-color" content="#1d2b44">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Verträge</title>
+<script src="config.js"></script>
+<style>
+:root{
+  --bg1:#1d2b44; --bg2:#3b4f78; --bg3:#7a5c8e;
+  --glass:rgba(255,255,255,.18); --glass2:rgba(255,255,255,.28);
+  --sheet:#f2f2f7; --card:#fff; --text:#1c1c1e; --muted:#6e6e73; --line:#e5e5ea;
+  --red:#ff3b30; --blue:#0a84ff; --green:#34c759; --orange:#ff9500; --purple:#af52de;
+  --icon:62px; --r:14px;
+  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark){ :root{ --sheet:#000; --card:#1c1c1e; --text:#f2f2f7; --muted:#98989f; --line:#2c2c2e; } }
+@media (min-width:700px){ :root{ --icon:72px; } }
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+[hidden]{ display:none !important; }
+html,body{ margin:0; height:100%; }
+body{ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; color:#fff; overflow:hidden;
+  background:radial-gradient(120% 80% at 10% 0%, var(--bg3) 0%, transparent 60%), radial-gradient(100% 70% at 100% 100%, #2f6f7a 0%, transparent 55%), linear-gradient(160deg,var(--bg1),var(--bg2));
+  -webkit-user-select:none; user-select:none; }
+button{ font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
+a{ color:var(--blue); }
+#home{ position:fixed; inset:0; display:flex; flex-direction:column; padding-top:calc(var(--sat) + 10px); }
+.top{ display:flex; align-items:flex-end; justify-content:space-between; padding:6px 22px 10px; gap:10px; }
+.top h1{ margin:0; font-size:28px; font-weight:700; letter-spacing:-.3px; }
+.top .sub{ font-size:13px; opacity:.8; margin-top:2px; }
+.top .acts{ display:flex; gap:8px; }
+.pillbtn{ background:var(--glass); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); padding:7px 13px; border-radius:20px; font-size:14px; font-weight:600; }
+.pillbtn.on{ background:#fff; color:#000; }
+#grid{ flex:1; overflow-y:auto; overflow-x:hidden; padding:8px 14px 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; align-content:start; -webkit-overflow-scrolling:touch; }
+.app{ display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; touch-action:manipulation; }
+.ic{ width:var(--icon); height:var(--icon); border-radius:calc(var(--icon) * .225); background:#fff; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+.ic img{ width:76%; height:76%; object-fit:contain; border-radius:6px; }
+.ic .ini{ width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:calc(var(--icon) * .36); color:#fff; letter-spacing:.5px; }
+.app .lbl{ font-size:11.5px; line-height:1.2; text-align:center; max-width:calc(var(--icon) + 18px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+.app.fremd .ic{ opacity:.8; }
+.app.ende .ic{ filter:grayscale(.85); opacity:.75; }
+.badge{ position:absolute; top:-6px; right:-6px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--red); color:#fff; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.3); z-index:2; }
+.badge.du{ background:var(--orange); }
+.folder .ic{ background:var(--glass2); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:1fr; gap:3px; padding:7px; align-content:start; }
+.folder .ic .mini{ background:#fff; border-radius:3px; display:flex; align-items:center; justify-content:center; overflow:hidden; aspect-ratio:1; }
+.folder .ic .mini img{ width:85%; height:85%; border-radius:1px; }
+.folder .ic .mini .ini{ font-size:7px; border-radius:3px; }
+/* Bearbeiten (Wackeln) */
+@keyframes wob{ 0%{transform:rotate(-1.6deg)} 50%{transform:rotate(1.6deg)} 100%{transform:rotate(-1.6deg)} }
+.edit .app .ic{ animation:wob .28s infinite; }
+.edit .app:nth-child(2n) .ic{ animation-delay:-.14s; }
+.edit .app{ touch-action:none; }
+.app.drag-src{ opacity:.25; }
+.app.drop-into .ic{ outline:3px solid #fff; outline-offset:3px; }
+.app.drop-before::before{ content:""; position:absolute; left:-5px; top:6px; width:3px; height:var(--icon); background:#fff; border-radius:2px; }
+.ghost{ position:fixed; z-index:50; pointer-events:none; transform:translate(-50%,-50%) scale(1.12); }
+.ghost .lbl{ display:none; }
+/* Dock */
+#dock{ margin:0 10px calc(var(--sab) + 10px); padding:10px 8px; border-radius:30px; background:var(--glass); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; justify-content:space-around; }
+#dock .app .ic{ background:linear-gradient(160deg,#fff,#e9eef7); font-size:calc(var(--icon) * .46); }
+#dock .app .lbl{ font-size:11px; }
+/* Ordner offen */
+#fol{ position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.25); backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); }
+#fol.on{ display:flex; }
+#fol .panel{ width:min(92vw,560px); padding:16px 16px 22px; }
+#fol .fname{ font-size:28px; font-weight:700; text-align:center; margin:0 0 16px; text-shadow:0 1px 3px rgba(0,0,0,.4); }
+#fol input.fname{ width:100%; background:rgba(255,255,255,.2); border:0; border-radius:12px; color:#fff; padding:6px 10px; }
+#fol .box{ background:var(--glass); border-radius:34px; padding:22px 14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; max-height:62vh; overflow-y:auto; }
+#fol .hint{ text-align:center; font-size:12px; opacity:.85; margin-top:10px; }
+/* Sheet (Detail, Listen) */
+#sheet{ position:fixed; inset:0; z-index:30; display:none; background:rgba(0,0,0,.35); }
+#sheet.on{ display:block; }
+#sheet .s{ position:absolute; left:0; right:0; bottom:0; top:calc(var(--sat) + 14px); background:var(--sheet); color:var(--text); border-radius:14px 14px 0 0; display:flex; flex-direction:column; -webkit-user-select:text; user-select:text; animation:up .22s ease-out; }
+@keyframes up{ from{ transform:translateY(40px); opacity:.4 } to{ transform:none; opacity:1 } }
+@media (min-width:700px){ #sheet .s{ left:50%; width:min(680px,92vw); transform:translateX(-50%); top:6vh; bottom:6vh; border-radius:16px; animation:none; } }
+.shead{ display:flex; align-items:center; gap:12px; padding:14px 16px 10px; border-bottom:1px solid var(--line); }
+.shead .ic{ --icon:48px; flex:0 0 auto; box-shadow:none; border:1px solid var(--line); }
+.shead h2{ margin:0; font-size:19px; }
+.shead .k{ font-size:13px; color:var(--muted); }
+.shead .x{ margin-left:auto; font-size:16px; color:var(--blue); font-weight:600; padding:6px; }
+.sbody{ overflow-y:auto; padding:6px 16px calc(var(--sab) + 30px); -webkit-overflow-scrolling:touch; }
+.sec{ margin-top:18px; }
+.sec h3{ font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; margin:0 0 6px 4px; }
+.card{ background:var(--card); border-radius:12px; overflow:hidden; }
+.row{ padding:11px 14px; border-bottom:1px solid var(--line); font-size:15px; line-height:1.4; }
+.row:last-child{ border-bottom:0; }
+.row .m{ font-size:13px; color:var(--muted); }
+.kv{ display:flex; gap:12px; justify-content:space-between; }
+.kv span:first-child{ color:var(--muted); flex:0 0 auto; }
+.kv span:last-child{ text-align:right; }
+.neu{ display:inline-block; background:var(--red); color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:1px 6px; margin-right:6px; }
+.tag{ display:inline-block; font-size:12px; font-weight:600; border-radius:8px; padding:2px 8px; margin:2px 4px 2px 0; }
+.t-du{ background:#fff1dc; color:#a35b00; } .t-ok{ background:#e4f7e8; color:#1f7a35; } .t-cl{ background:#efe5f7; color:#7b3aa0; } .t-bad{ background:#ffe3e1; color:#c4261d; } .t-warn{ background:#fff3d6; color:#8a6200; }
+@media (prefers-color-scheme: dark){ .t-du{ background:#4a3214; color:#ffc46b } .t-ok{ background:#173a20; color:#7fe39a } .t-cl{ background:#3a2547; color:#d9a8f5 } .t-bad{ background:#4a1a18; color:#ff8d85 } .t-warn{ background:#43360f; color:#ffd56b } }
+.akt{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.akt a, .akt button{ background:var(--blue); color:#fff; text-decoration:none; font-size:14px; font-weight:600; padding:8px 12px; border-radius:10px; }
+.akt .sec2{ background:var(--line); color:var(--text); }
+.hinweis{ font-size:14px; color:var(--muted); margin-top:6px; }
+textarea, input.txt{ width:100%; font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--text); }
+textarea{ min-height:80px; resize:vertical; }
+.btn{ background:var(--blue); color:#fff; font-weight:600; padding:10px 16px; border-radius:10px; margin-top:8px; }
+.files a{ display:block; padding:10px 14px; border-bottom:1px solid var(--line); text-decoration:none; color:var(--text); font-size:14px; word-break:break-word; }
+.files a:last-child{ border-bottom:0; }
+.files a .m{ color:var(--muted); font-size:12px; }
+.search{ margin:6px 0 4px; }
+#toast{ position:fixed; left:50%; bottom:calc(var(--sab) + 110px); transform:translateX(-50%); background:rgba(30,30,30,.92); color:#fff; padding:10px 16px; border-radius:14px; font-size:14px; z-index:60; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; text-align:center; }
+#toast.on{ opacity:1; }
+#login{ position:fixed; inset:0; z-index:40; display:none; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; padding:30px; }
+#login.on{ display:flex; }
+#login .big{ font-size:30px; font-weight:700; }
+#login .btn{ font-size:17px; padding:13px 22px; }
+#editbar{ display:none; }
+.edit #editbar{ display:flex; }
+</style>
+</head>
+<body>
+<div id="home">
+  <div class="top">
+    <div><h1 id="hTitle">Verträge</h1><div class="sub" id="hSub"></div></div>
+    <div class="acts">
+      <span id="editbar" style="gap:8px"><button class="pillbtn" id="bNewFolder">＋ Ordner</button></span>
+      <button class="pillbtn" id="bReload" title="Neu laden">↻</button>
+      <button class="pillbtn" id="bEdit">Bearbeiten</button>
+    </div>
+  </div>
+  <div id="grid"></div>
+  <div id="dock"></div>
+</div>
+<div id="fol"><div class="panel"><div id="folName"></div><div class="box" id="folBox"></div><div class="hint" id="folHint"></div></div></div>
+<div id="sheet"><div class="s"><div class="shead" id="sHead"></div><div class="sbody" id="sBody"></div></div></div>
+<div id="login"><div class="big">Verträge</div><div id="loginText">Mit deinem Microsoft-Konto anmelden, um die Verträge aus OneDrive zu laden.</div><button class="btn" id="bLogin">Mit Microsoft anmelden</button></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const CFG = window.APP_CONFIG || {};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today = new Date(); today.setHours(0,0,0,0);
+function parseDate(s){ if(!s) return null; let m = String(s).match(/(\d{4})-(\d{2})-(\d{2})/); if(m) return new Date(+m[1],m[2]-1,+m[3]); m = String(s).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3],m[2]-1,+m[1]) : null; }
+const days = d => Math.round((d - today) / 864e5);
+const fmt = d => d ? d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}) : '–';
+const eur = n => n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const LS = { get(k,d){ try{ return JSON.parse(localStorage.getItem('vapp.'+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem('vapp.'+k, JSON.stringify(v)) }catch(e){} } };
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
+const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
+
+/* =====================================================================
+   Datenquelle: VORSCHAU (PC, ../cockpit/daten.js, nur lesen) oder ONEDRIVE (Microsoft Graph, lesen + schreiben)
+   ===================================================================== */
+const MODE = CFG.clientId && location.protocol === 'https:' ? 'onedrive' : 'vorschau';
+
+/* --- Anmeldung: OAuth 2.0 Autorisierungscode + PKCE, ohne fremde Bibliothek --- */
+const AUTH = {
+  scopes: 'openid profile offline_access User.Read Files.ReadWrite.All',
+  redirect: location.origin + location.pathname,
+  b64(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); },
+  rand(n = 32){ const a = new Uint8Array(n); crypto.getRandomValues(a); return AUTH.b64(a); },
+  async login(prompt){
+    const verifier = AUTH.rand(48), state = AUTH.rand(16);
+    const challenge = AUTH.b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    sessionStorage.setItem('vapp.pkce', JSON.stringify({verifier, state}));
+    const p = new URLSearchParams({client_id: CFG.clientId, response_type: 'code', redirect_uri: AUTH.redirect, scope: AUTH.scopes,
+      code_challenge: challenge, code_challenge_method: 'S256', state, response_mode: 'query'});
+    if(prompt) p.set('prompt', prompt);
+    location.assign(`${CFG.authority}/oauth2/v2.0/authorize?${p}`);
+  },
+  async tokenRequest(body){
+    const r = await fetch(`${CFG.authority}/oauth2/v2.0/token`, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({client_id: CFG.clientId, scope: AUTH.scopes, ...body})});
+    const j = await r.json(); if(!r.ok) throw new Error(j.error_description || j.error || r.status);
+    const t = {access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in - 120) * 1000};
+    LS.set('tok', t); return t;
+  },
+  /* Rückkehr von der Anmeldeseite: Code gegen Token tauschen. Rückgabe: true (angemeldet), 'none' (stille Anmeldung ging nicht) */
+  async handleRedirect(){
+    const q = new URLSearchParams(location.search);
+    if(!q.has('code') && !q.has('error')) return false;
+    const st = JSON.parse(sessionStorage.getItem('vapp.pkce') || '{}');
+    history.replaceState(null, '', AUTH.redirect);
+    if(q.has('error')) return q.get('error') === 'login_required' || q.get('error') === 'interaction_required' ? 'none' : (toast('Anmeldung: ' + (q.get('error_description') || q.get('error'))), 'none');
+    if(q.get('state') !== st.state) throw new Error('Anmeldung ungültig (state)');
+    await AUTH.tokenRequest({grant_type: 'authorization_code', code: q.get('code'), redirect_uri: AUTH.redirect, code_verifier: st.verifier});
+    return true;
+  },
+  async token(){
+    const t = LS.get('tok', null);
+    if(t && t.access && t.exp > Date.now()) return t.access;
+    if(t && t.refresh){ try{ return (await AUTH.tokenRequest({grant_type: 'refresh_token', refresh_token: t.refresh})).access; }catch(e){} }
+    return null;
+  },
+  logout(){ localStorage.removeItem('vapp.tok'); localStorage.removeItem('vapp.basis'); location.reload(); }
+};
+
+/* --- Microsoft Graph: Ordner finden (eigener oder geteilter), Dateien lesen/schreiben --- */
+const encPath = p => p.split('/').map(encodeURIComponent).join('/');
+let BASIS = null;
+async function graph(path, opt = {}){
+  const tk = await AUTH.token(); if(!tk) throw new Error('login');
+  const r = await fetch(path.startsWith('https:') ? path : 'https://graph.microsoft.com/v1.0' + path, {...opt, headers: {Authorization: 'Bearer ' + tk, ...(opt.headers || {})}});
+  if(r.status === 401) throw new Error('login');
+  if(!r.ok){ const e = new Error('Graph ' + r.status); e.status = r.status; throw e; }
+  return r;
+}
+async function findeBasis(){
+  const c = LS.get('basis', null); if(c) return c;
+  try{ const j = await (await graph('/me/drive/root:/' + encPath(CFG.ordnerPfad))).json(); return LS.set('basis', {driveId: j.parentReference.driveId, id: j.id}), LS.get('basis'); }catch(e){ if(e.message === 'login') throw e; }
+  /* Geteilter Ordner: als Verknüpfung in „Meine Dateien“ oder in „Für mich freigegeben“ */
+  for(const url of ['/me/drive/root/children?$top=999', '/me/drive/sharedWithMe']){
+    try{
+      const j = await (await graph(url)).json();
+      const f = (j.value || []).find(x => (x.remoteItem ? x.remoteItem.name : x.name) === CFG.ordnerName && x.remoteItem);
+      if(f){ const ri = f.remoteItem; LS.set('basis', {driveId: ri.parentReference.driveId, id: ri.id}); return LS.get('basis'); }
+    }catch(e){ if(e.message === 'login') throw e; }
+  }
+  throw new Error(`Ordner „${CFG.ordnerName}“ nicht gefunden. Bei geteiltem Ordner: in OneDrive „Verknüpfung zu Meine Dateien hinzufügen“.`);
+}
+const itemUrl = p => `/drives/${BASIS.driveId}/items/${BASIS.id}:/${encPath(p)}:`;
+const SRC = {
+  async text(p){
+    if(MODE === 'vorschau') return null;
+    try{ return await (await graph(itemUrl(p) + '/content', {cache: 'no-store'})).text(); }catch(e){ if(e.status === 404) return null; throw e; }
+  },
+  async write(p, text){ await graph(itemUrl(p) + '/content', {method: 'PUT', headers: {'Content-Type': 'text/plain; charset=utf-8'}, body: text}); },
+  async json(p){ const t = await SRC.text(p); if(!t) return null; try{ return JSON.parse(t.replace(/^﻿/, '')); }catch(e){ return null; } },
+  logoCache: {},
+  async logo(p){
+    if(MODE === 'vorschau') return '../' + p;
+    if(SRC.logoCache[p]) return SRC.logoCache[p];
+    try{ const b = await (await graph(itemUrl(p) + '/content')).blob(); return SRC.logoCache[p] = URL.createObjectURL(b); }catch(e){ return ''; }
+  },
+  /* Dokument öffnen: am PC als Datei, sonst in der OneDrive-Ansicht */
+  async open(p){
+    if(MODE === 'vorschau'){ window.open('file:///' + encodeURI(D.wurzel || '').replace(/#/g,'%23') + '/' + encPath(p), '_blank'); return; }
+    const w = window.open('', '_blank');
+    try{ const j = await (await graph(itemUrl(p))).json(); if(w) w.location = j.webUrl; else location.href = j.webUrl; }catch(e){ if(w) w.close(); toast('Datei nicht gefunden'); }
+  }
+};
+
+/* =====================================================================
+   Daten laden und aufbereiten (Logik wie im Cockpit)
+   ===================================================================== */
+let D = {vertraege: [], dateien: [], logos: [], erinnerungen: [], auftraege: [], erledigt: [], offen: [], vergleiche: []};
+let jobs = [], reminders = [], erledigt = [], V = [], LOGOS = {};
+const EIGENE = ['Denis','Anastasia','Denis & Anastasia',''];
+function mergeById(local, file){
+  const m = new Map();
+  (file || []).forEach(x => { if(x && x.id != null) m.set(String(x.id), x); });
+  (local || []).forEach(x => {
+    const k = String(x.id), o = m.get(k);
+    if(!o) m.set(k, x);
+    else if(o.ts || x.ts) m.set(k, (x.ts || 0) >= (o.ts || 0) ? {...o, ...x} : {...x, ...o});
+    else m.set(k, {...o, ...x, done: !!(o.done || x.done)});
+  });
+  return [...m.values()].sort((a,b) => (typeof a.id === 'number' && typeof b.id === 'number') ? a.id - b.id : String(a.id).localeCompare(String(b.id)));
+}
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => { s.remove(); res(); }; s.onerror = () => { s.remove(); rej(new Error('nicht gefunden: ' + src)); }; document.head.append(s); }); }
+async function ladeDaten(){
+  if(MODE === 'vorschau'){
+    await loadScript('../cockpit/daten.js?t=' + Date.now());
+    D = window.COCKPIT;
+    jobs = mergeById(LS.get('jobsLokal', []), D.auftraege); reminders = D.erinnerungen || []; erledigt = D.erledigt || [];
+  } else {
+    BASIS = await findeBasis();
+    const t = await SRC.text('cockpit/daten.js');
+    if(!t) throw new Error('cockpit/daten.js fehlt im OneDrive-Ordner');
+    D = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+    const [a, e, r, v] = await Promise.all(['auftraege', 'erinnerungen', 'erledigt', 'vertraege'].map(n => SRC.json('cockpit/' + n + '.json')));
+    jobs = mergeById(a || [], D.auftraege); reminders = mergeById(e || [], D.erinnerungen); erledigt = mergeById(r || [], D.erledigt);
+    if(Array.isArray(v)) D.vertraege = v;   /* vertraege.json ist aktueller als daten.js */
+  }
+  V = (D.vertraege || []).filter(v => v && !v.geloescht).map(v => ({...v, id: String(v.id), kategorie: v.kategorie || 'Sonstiges', anbieter: v.anbieter || '',
+    fremd: !EIGENE.includes(String(v.inhaber || '').trim()), ende: /^(beendet|gekündigt)/i.test(String(v.status || '')), fd: fristOf(v)}));
+  LOGOS = {};
+  await Promise.all((D.logos || []).map(async l => { if(l.datei) LOGOS[l.muster.toLowerCase()] = {...l, url: await SRC.logo(l.datei)}; }));
+  gesehenStart();
+}
+function fristOf(v){
+  const bis = s => { const m = String(s || '').match(/bis\s+(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2]-1, +m[1]) : null; };
+  return bis(v.naechsterTermin) || bis(v.status) || parseDate(v.naechsterTermin);
+}
+/* Schreiben: Datei lesen, nach id zusammenführen, nur bei Änderung schreiben (wie das Cockpit) */
+async function speichern(){
+  if(MODE === 'vorschau'){ LS.set('jobsLokal', jobs.filter(j => j.quelle === 'App')); return; }
+  try{
+    for(const [name, get, set] of [['auftraege', () => jobs, x => jobs = x], ['erinnerungen', () => reminders, x => reminders = x], ['erledigt', () => erledigt, x => erledigt = x]]){
+      const p = 'cockpit/' + name + '.json', alt = await SRC.text(p);
+      let f = []; try{ f = alt ? JSON.parse(alt.replace(/^﻿/, '')) : []; }catch(e){}
+      set(mergeById(get(), Array.isArray(f) ? f : []));
+      const neu = JSON.stringify(get(), null, 2) + '\n';
+      if(neu !== alt && get().length) await SRC.write(p, neu);
+    }
+  }catch(e){ toast('Speichern fehlgeschlagen: ' + e.message); }
+}
+
+/* --- Zuordnung, Meldungen (rote Zahl), Aufgaben --- */
+const jobVertrag = j => j.vertragId != null ? V.find(v => v.id === String(j.vertragId)) : null;
+const jobsZu = v => jobs.filter(j => { const x = jobVertrag(j); return x && x.id === v.id; });
+const jobKey = j => `j:${j.id}:${j.erledigtAm || j.ts || ''}`;
+const evKey = (v, e) => `v:${v.id}:${e.datum || ''}:${String(e.text || '').slice(0, 80)}`;
+const meldungen = v => [...jobsZu(v).filter(j => j.done).map(jobKey), ...(Array.isArray(v.verlauf) ? v.verlauf : []).map(e => evKey(v, e))];
+let gesehen = new Set(LS.get('gesehen', []) || []);
+function gesehenStart(){
+  if(LS.get('gesehen', null)) return;
+  V.forEach(v => {
+    jobsZu(v).filter(j => j.done && (j.ts || j.id) < today.getTime()).forEach(j => gesehen.add(jobKey(j)));
+    (v.verlauf || []).filter(e => (parseDate(e.datum) || 0) < today).forEach(e => gesehen.add(evKey(v, e)));
+  });
+  LS.set('gesehen', [...gesehen]);
+}
+const ungelesen = v => meldungen(v).filter(k => !gesehen.has(k));
+function alsGesehen(v){ meldungen(v).forEach(k => gesehen.add(k)); LS.set('gesehen', [...gesehen]); }
+function duAufgabe(j){
+  if(!j.done) return j.rueckfrage && !j.antwort ? 'Rückfrage beantworten' : '';
+  if(j.nutzerErledigt) return '';
+  if(typeof j.todo === 'string') return j.todo;
+  const a = Array.isArray(j.aktionen) ? j.aktionen : [];
+  if(a.some(x => x.typ === 'mail')) return 'Mail prüfen und senden';
+  if(a.some(x => x.typ === 'portal')) return 'Im Kundenportal erledigen';
+  return '';
+}
+const duJobs = () => jobs.filter(j => duAufgabe(j));
+const badgeOf = v => ungelesen(v).length;
+const duOf = v => jobsZu(v).filter(j => duAufgabe(j)).length;
+
+/* --- Logos --- */
+const anbieterInfo = name => { const n = String(name || '').toLowerCase(); return Object.values(LOGOS).find(x => n.includes(String(x.muster).toLowerCase())) || (D.logos || []).find(x => x.muster && n.includes(String(x.muster).toLowerCase())) || null; };
+function initialen(name){
+  const w = String(name || '').replace(/\(.*?\)/g, '').replace(/['’]/g, '').replace(/[^A-Za-zÄÖÜäöüß0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+  if(!w.length) return '?';
+  return (w.length > 1 && !/^(gmbh|ag|se|ev|kg|co)$/i.test(w[1]) ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase();
+}
+function farbe(s){ let h = 0; for(const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 45% 45%)`; }
+const KAT_ICON = [['Miet','🏠'],['Vermiet','🏢'],['Wohnen','🏠'],['Finanz','💶'],['Arbeit','💼'],['Familie','👪'],['Versicher','🛡️'],['Energie','⚡'],['Telekom','📱'],['Fahrzeug','🚗']];
+function iconInner(v){
+  const a = anbieterInfo(v.anbieter), url = a && a.url;
+  const i = initialen(v.anbieter), kat = (KAT_ICON.find(([k]) => String(v.kategorie || '').includes(k)) || [0, '📄'])[1];
+  const ini = `<span class="ini" style="background:${i === '?' ? '#8e8e93' : farbe(v.anbieter)}"${url ? ' hidden' : ''}>${esc(i === '?' ? kat : i)}</span>`;
+  return ini + (url ? `<img src="${esc(url)}" alt="" onerror="this.previousElementSibling.hidden=false;this.remove()">` : '');
+}
+
+/* =====================================================================
+   Anordnung (Startbildschirm): Liste aus Vertrags-ids und Ordnern {t:'f', id, name, ids:[]}
+   Gespeichert in cockpit/app_layout.json (OneDrive, für alle Geräte gleich) bzw. im Browser (Vorschau)
+   ===================================================================== */
+let LAYOUT = null;
+const kurzObjekt = o => String(o || '').split(/[,(]/)[0].trim();
+const KAT_NAME = {'Telekommunikation-Abos': 'Telefon & Abos', 'Arbeit-Beruf': 'Arbeit', 'Familie-Kinder': 'Familie', 'Miethaus': 'Wohnen (Miete)'};
+function standardOrdner(v){
+  if(v.fremd) return 'Fremdverträge';
+  if(v.ende) return 'Beendet';
+  if(v.objekt) return kurzObjekt(v.objekt);
+  return KAT_NAME[v.kategorie] || v.kategorie;
+}
+function standardLayout(){
+  const items = [], f = {};
+  const order = ['Halle', 'Fronertsweg 31'];
+  V.slice().sort((a,b) => a.anbieter.localeCompare(b.anbieter, 'de')).forEach(v => {
+    const n = standardOrdner(v);
+    if(!f[n]){ f[n] = {t: 'f', id: 'f' + Math.random().toString(36).slice(2, 8), name: n, ids: []}; items.push(f[n]); }
+    f[n].ids.push(v.id);
+  });
+  const rank = x => { const i = order.indexOf(x.name); return x.name === 'Beendet' ? 98 : x.name === 'Fremdverträge' ? 99 : i >= 0 ? i : 10; };
+  return {v: 1, items: items.sort((a,b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'de'))};
+}
+/* Neue Verträge einsortieren, gelöschte entfernen */
+function layoutAbgleichen(){
+  const ids = new Set(V.map(v => v.id)), drin = new Set();
+  LAYOUT.items = LAYOUT.items.filter(x => {
+    if(typeof x === 'string'){ if(!ids.has(x) || drin.has(x)) return false; drin.add(x); return true; }
+    x.ids = x.ids.filter(i => ids.has(i) && !drin.has(i)); x.ids.forEach(i => drin.add(i)); return true;
+  });
+  V.filter(v => !drin.has(v.id)).forEach(v => {
+    const n = standardOrdner(v), f = LAYOUT.items.find(x => x.t === 'f' && x.name === n);
+    if(f) f.ids.push(v.id); else LAYOUT.items.push(v.id);
+  });
+}
+async function ladeLayout(){
+  let l = null;
+  if(MODE === 'onedrive') l = await SRC.json('cockpit/app_layout.json');
+  if(!l) l = LS.get('layout', null);
+  LAYOUT = l && Array.isArray(l.items) ? l : standardLayout();
+  layoutAbgleichen();
+}
+async function speichereLayout(){
+  LS.set('layout', LAYOUT);
+  if(MODE === 'onedrive'){ try{ await SRC.write('cockpit/app_layout.json', JSON.stringify(LAYOUT, null, 2) + '\n'); }catch(e){ toast('Anordnung nicht gespeichert: ' + e.message); } }
+}
+const vById = id => V.find(v => v.id === id);
+
+/* =====================================================================
+   Darstellung
+   ===================================================================== */
+let EDIT = false, OPENF = null;
+function appHtml(x){
+  if(typeof x === 'string'){
+    const v = vById(x); if(!v) return '';
+    const n = badgeOf(v), du = duOf(v);
+    return `<div class="app${v.fremd ? ' fremd' : ''}${v.ende ? ' ende' : ''}" data-id="${esc(v.id)}"><div class="ic">${iconInner(v)}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(kurzName(v))}</div></div>`;
+  }
+  const vs = x.ids.map(vById).filter(Boolean);
+  const n = vs.reduce((s, v) => s + badgeOf(v), 0), du = vs.reduce((s, v) => s + duOf(v), 0);
+  return `<div class="app folder" data-f="${esc(x.id)}"><div class="ic">${vs.slice(0, 9).map(v => `<span class="mini">${iconInner(v)}</span>`).join('')}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(x.name)}</div></div>`;
+}
+function kurzName(v){
+  const n = String(v.anbieter).replace(/\s*\((.*?)\)\s*/g, ' ').replace(/\b(GmbH|AG|SE|VVaG|a\.G\.|eG|KG)\b\.?/g, '').replace(/\s+/g, ' ').trim();
+  return /[A-Za-zÄÖÜäöü0-9]/.test(n) ? n : String(v.art || 'Vertrag').split(/[\s(,/–-]+/).filter(Boolean).slice(0, 2).join(' ');
+}
+function render(){
+  document.body.classList.toggle('edit', EDIT);
+  $('#bEdit').textContent = EDIT ? 'Fertig' : 'Bearbeiten'; $('#bEdit').classList.toggle('on', EDIT);
+  $('#grid').innerHTML = LAYOUT.items.map(appHtml).join('');
+  const du = duJobs().length, termine = termineListe().filter(t => t.n <= 14).length, claude = jobs.filter(j => !j.done && !(j.rueckfrage && !j.antwort)).length;
+  $('#dock').innerHTML = [
+    ['du', '✅', 'Für dich', du], ['termine', '📅', 'Termine', termine], ['claude', '✦', 'Claude', claude], ['suche', '🔍', 'Suche', 0]
+  ].map(([k, i, l, n]) => `<div class="app" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${k === 'du' ? ' du' : ''}">${n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
+  const neu = V.reduce((s, v) => s + badgeOf(v), 0);
+  $('#hSub').textContent = `${V.filter(v => !v.fremd && !v.ende).length} aktive Verträge · ${neu ? neu + ' neue Meldungen · ' : ''}Stand ${D.stand || '–'}${MODE === 'vorschau' ? ' · Vorschau (PC)' : ''}`;
+  if(OPENF) renderFolder();
+}
+function renderFolder(){
+  const f = LAYOUT.items.find(x => x.id === OPENF);
+  if(!f){ closeFolder(); return; }
+  $('#folName').innerHTML = EDIT ? `<input class="fname" id="folInput" value="${esc(f.name)}">` : `<div class="fname">${esc(f.name)}</div>`;
+  $('#folBox').innerHTML = f.ids.map(appHtml).join('') || '<div style="opacity:.8;padding:10px">Leer</div>';
+  $('#folHint').textContent = EDIT ? 'Symbol aus dem Feld ziehen = aus dem Ordner nehmen' : '';
+  $('#fol').classList.add('on');
+  const inp = $('#folInput'); if(inp) inp.onchange = () => { f.name = inp.value.trim() || f.name; speichereLayout(); render(); };
+}
+function openFolder(id){ OPENF = id; renderFolder(); }
+function closeFolder(){ OPENF = null; $('#fol').classList.remove('on'); }
+
+/* --- Sheet (Detailseite und Listen) --- */
+function openSheet(head, body){ $('#sHead').innerHTML = head + '<button class="x" id="sClose">Fertig</button>'; $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0; $('#sheet').classList.add('on'); $('#sClose').onclick = closeSheet; }
+function closeSheet(){ $('#sheet').classList.remove('on'); render(); }
+function aktionenHtml(j){
+  const a = Array.isArray(j.aktionen) ? j.aktionen : [];
+  const btn = a.map((x, i) => {
+    if(x.typ === 'mail'){ const q = []; if(x.cc) q.push('cc=' + encodeURIComponent(x.cc)); if(x.betreff) q.push('subject=' + encodeURIComponent(x.betreff)); if(x.text) q.push('body=' + encodeURIComponent(x.text)); return `<a href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}">✉️ ${esc(x.titel || 'Mail')}</a>`; }
+    if(x.typ === 'datei' && x.pfad) return `<button class="sec2" data-open="${esc(x.pfad)}">📄 ${esc(x.titel || 'Datei')}</button>`;
+    if((x.typ === 'portal' || x.typ === 'link') && safeUrl(x.url)) return `<a class="sec2" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${x.typ === 'portal' ? '🔑' : '🔗'} ${esc(x.titel || 'Link')}</a>`;
+    return '';
+  }).join('');
+  const hin = a.filter(x => x.typ === 'hinweis').map(x => `<div class="hinweis">💡 ${esc(x.text)}</div>`).join('');
+  return (btn ? `<div class="akt">${btn}</div>` : '') + hin;
+}
+function jobHtml(j, mitVertrag){
+  const du = duAufgabe(j), v = jobVertrag(j);
+  const tag = du ? `<span class="tag t-du">Du: ${esc(du)}</span>` : j.done ? `<span class="tag t-ok">erledigt ${esc(j.erledigtAm || '')}</span>` : `<span class="tag t-cl">Claude arbeitet daran</span>`;
+  const neu = j.done && !gesehen.has(jobKey(j)) ? '<span class="neu">neu</span>' : '';
+  let h = `<div class="row">${neu}<b>${esc(j.titel)}</b>${mitVertrag && v ? ` <span class="m">· ${esc(kurzName(v))}</span>` : ''}<div>${tag}</div>`;
+  if(j.ergebnis) h += `<div style="margin-top:4px">${esc(j.ergebnis)}</div>`;
+  if(!j.done && j.rueckfrage){
+    h += `<div style="margin-top:6px"><b>Rückfrage:</b> ${esc(j.rueckfrage)}</div>`;
+    h += j.antwort ? `<div class="m">Deine Antwort: ${esc(j.antwort)}</div>` : `<textarea data-antw="${esc(j.id)}" placeholder="Antwort an Claude"></textarea><button class="btn" data-antwbtn="${esc(j.id)}">Antwort senden</button>`;
+  }
+  h += aktionenHtml(j);
+  if(du && j.done) h += `<div class="akt"><button class="sec2" data-du="${esc(j.id)}">✓ Habe ich erledigt</button></div>`;
+  return h + '</div>';
+}
+function openVertrag(id){
+  const v = vById(id); if(!v) return;
+  const neuKeys = new Set(ungelesen(v));
+  const vj = jobsZu(v).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
+  const du = vj.filter(j => duAufgabe(j)), rest = vj.filter(j => !duAufgabe(j));
+  const facts = [['Art', v.art], ['Inhaber', v.inhaber], ['Objekt', v.objekt], ['Nummer', v.nummer], ['Status', v.status], ['Beginn', v.beginn], ['Kündigungsfrist', v.kuendigungsfrist], ['Nächster Termin', v.naechsterTermin], ['Kosten', v.kosten != null && v.kosten !== '' ? eur(Number(v.kosten)) + ' / Monat' : '']].filter(r => r[1]);
+  const verlauf = (Array.isArray(v.verlauf) ? v.verlauf : []).slice().reverse();
+  const rem = reminders.filter(r => String(r.ref) === v.id && !r.done);
+  const files = (D.dateien || []).filter(f => v.ordner && f.p.startsWith(String(v.ordner).replace(/\/$/, '') + '/')).sort((a,b) => String(b.d).localeCompare(String(a.d)));
+  const a = anbieterInfo(v.anbieter), web = a && (safeUrl(a.login) || (a.domain ? 'https://www.' + a.domain + '/' : ''));
+  let b = '';
+  if(du.length) b += `<div class="sec"><h3>Für dich zu tun</h3><div class="card">${du.map(j => jobHtml(j)).join('')}</div></div>`;
+  b += `<div class="sec"><h3>Vertrag</h3><div class="card">${facts.map(([k, x]) => `<div class="row kv"><span>${k}</span><span>${esc(x)}</span></div>`).join('')}${v.notiz ? `<div class="row">${esc(v.notiz)}</div>` : ''}${web ? `<div class="row"><a href="${esc(web)}" target="_blank" rel="noopener noreferrer">${a.login ? 'Zum Login' : 'Webseite'} ${esc(a.domain || '')} ↗</a></div>` : ''}</div></div>`;
+  if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row">${terminTag(parseDate(r.datum))} ${esc(r.text)}</div>`).join('')}</div></div>`;
+  if(verlauf.length) b += `<div class="sec"><h3>Verlauf</h3><div class="card">${verlauf.map(e => `<div class="row">${neuKeys.has(evKey(v, e)) ? '<span class="neu">neu</span>' : ''}<span class="m">${fmt(parseDate(e.datum))}</span><div>${esc(e.text)}</div></div>`).join('')}</div></div>`;
+  if(rest.length) b += `<div class="sec"><h3>Aufträge an Claude</h3><div class="card">${rest.map(j => jobHtml(j)).join('')}</div></div>`;
+  b += `<div class="sec"><h3>Claude fragen</h3><textarea id="qText" placeholder="z. B. Lohnt sich ein Wechsel? Was ist im Schadenfall versichert?"></textarea><button class="btn" id="qSend">Als Auftrag senden</button></div>`;
+  b += `<div class="sec"><h3>Dokumente (${files.length})</h3><div class="card files">${files.slice(0, 200).map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.d)}</span></a>`).join('') || '<div class="row m">Keine Dateien</div>'}</div></div>`;
+  openSheet(`<div class="ic">${iconInner(v)}</div><div><h2>${esc(/[A-Za-z0-9]/.test(v.anbieter) ? v.anbieter : kurzName(v))}</h2><div class="k">${esc(v.kategorie)}${v.fd ? ' · ' + terminTag(v.fd) : ''}</div></div>`, b);
+  $('#qSend').onclick = async () => {
+    const q = $('#qText').value.trim(); if(!q) return;
+    jobs.push({id: Date.now(), titel: 'Frage: ' + v.anbieter, text: `Frage zu meinem Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}:\n${q}\n\nKontext:\nStatus: ${v.status || '–'}\nUnterlagen: ${v.ordner || '–'}`, am: new Date().toLocaleDateString('de-DE'), done: false, vertragId: v.id, quelle: 'App', ts: Date.now()});
+    await speichern(); toast(MODE === 'vorschau' ? 'Vorschau: Auftrag nur hier gespeichert.' : 'Gesendet. Claude erledigt ihn beim nächsten Lauf.'); openVertrag(v.id);
+  };
+  alsGesehen(v);
+}
+function terminTag(d){ if(!d) return ''; const n = days(d); const c = n < 0 ? '' : n <= 14 ? 't-bad' : n <= 60 ? 't-warn' : ''; return `<span class="tag ${c}">${fmt(d)} · ${n < 0 ? 'vorbei' : n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen'}</span>`; }
+function termineListe(){
+  const out = [];
+  V.filter(v => v.fd && !v.fremd).forEach(v => out.push({d: v.fd, n: days(v.fd), text: `${kurzName(v)}: ${v.naechsterTermin || v.status}`, v}));
+  reminders.filter(r => !r.done && parseDate(r.datum)).forEach(r => { const d = parseDate(r.datum); out.push({d, n: days(d), text: r.text, v: vById(String(r.ref))}); });
+  (D.offen || []).filter(o => o.frist).forEach(o => { const d = parseDate(o.frist); if(d) out.push({d, n: days(d), text: o.titel}); });
+  return out.filter(t => t.n >= -7).sort((a,b) => a.d - b.d);
+}
+function openDock(k){
+  if(k === 'du'){
+    const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
+    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', l.length ? `<div class="sec"><div class="card">${l.map(j => jobHtml(j, true)).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>');
+  } else if(k === 'termine'){
+    const l = termineListe().filter(t => t.n <= 60);
+    openSheet('<div><h2>Termine</h2><div class="k">Fristen und Erinnerungen der nächsten 60 Tage</div></div>', `<div class="sec"><div class="card">${l.map(t => `<div class="row"${t.v ? ` data-v="${esc(t.v.id)}"` : ''}>${terminTag(t.d)}<div>${esc(t.text)}</div></div>`).join('') || '<div class="row m">Keine Termine</div>'}</div></div>`);
+  } else if(k === 'claude'){
+    const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
+    const zuletzt = jobs.filter(j => j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).slice(0, 15);
+    openSheet('<div><h2>Claude</h2><div class="k">Aufträge – Claude arbeitet sie stündlich ab (7–22 Uhr)</div></div>',
+      `<div class="sec"><h3>Neuer Auftrag</h3><textarea id="qText" placeholder="z. B. Fristencheck, Alternativen für die Kfz-Versicherung …"></textarea><button class="btn" id="qSend">Senden</button></div>` +
+      `<div class="sec"><h3>Offen (${offen.length})</h3><div class="card">${offen.map(j => jobHtml(j, true)).join('') || '<div class="row m">Keine</div>'}</div></div>` +
+      `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
+    $('#qSend').onclick = async () => { const q = $('#qText').value.trim(); if(!q) return; jobs.push({id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}); await speichern(); toast('Gesendet.'); openDock('claude'); };
+  } else if(k === 'suche'){
+    openSheet('<div><h2>Suche</h2></div>', `<input class="txt search" id="sq" placeholder="Anbieter, Nummer, Dokument …" autocomplete="off"><div id="sres"></div>`);
+    const run = () => {
+      const w = $('#sq').value.toLowerCase().split(/\s+/).filter(Boolean); if(!w.length){ $('#sres').innerHTML = ''; return; }
+      const hv = V.filter(v => w.every(x => [v.anbieter, v.art, v.nummer, v.kategorie, v.objekt, v.notiz, v.status].join(' ').toLowerCase().includes(x))).slice(0, 30);
+      const hf = (D.dateien || []).filter(f => w.every(x => f.p.toLowerCase().includes(x))).slice(0, 40);
+      $('#sres').innerHTML = `<div class="sec"><h3>Verträge</h3><div class="card">${hv.map(v => `<div class="row" data-v="${esc(v.id)}"><b>${esc(v.anbieter)}</b><div class="m">${esc(v.art)}</div></div>`).join('') || '<div class="row m">–</div>'}</div></div><div class="sec"><h3>Dokumente</h3><div class="card files">${hf.map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.p.split('/').slice(-2, -1)[0] || '')}</span></a>`).join('') || '<div class="row m">–</div>'}</div></div>`;
+    };
+    $('#sq').oninput = run; setTimeout(() => $('#sq').focus(), 50);
+  }
+}
+/* Klicks im Sheet */
+$('#sBody').addEventListener('click', async e => {
+  const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); SRC.open(o.dataset.open); return; }
+  const v = e.target.closest('[data-v]'); if(v && !e.target.closest('a,button,textarea')){ openVertrag(v.dataset.v); return; }
+  const d = e.target.closest('[data-du]');
+  if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); await speichern(); toast('Abgehakt.'); d.closest('.row').remove(); } return; }
+  const a = e.target.closest('[data-antwbtn]');
+  if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); await speichern(); toast('Antwort gesendet.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
+});
+$('#sheet').addEventListener('click', e => { if(e.target.id === 'sheet') closeSheet(); });
+$('#fol').addEventListener('click', e => { if(e.target.id === 'fol' || e.target.classList.contains('panel')) closeFolder(); });
+
+/* =====================================================================
+   Tippen, langes Drücken, Ziehen (Bearbeiten wie auf dem iPhone)
+   ===================================================================== */
+let press = null, drag = null;
+function itemFromEl(el){ return el.dataset.id || el.dataset.f; }
+function wo(id){ /* liefert {list, index, ordner} */
+  let i = LAYOUT.items.findIndex(x => x === id || (x && x.id === id)); if(i >= 0) return {list: LAYOUT.items, i, f: null};
+  for(const f of LAYOUT.items) if(f.t === 'f'){ const k = f.ids.indexOf(id); if(k >= 0) return {list: f.ids, i: k, f}; }
+  return null;
+}
+function onDown(e){
+  const el = e.target.closest('.app'); if(!el || e.button > 0) return;
+  if(el.dataset.dock){ return; }
+  press = {el, x: e.clientX, y: e.clientY, t: setTimeout(() => { if(!EDIT){ EDIT = true; render(); if(navigator.vibrate) navigator.vibrate(15); press = null; } }, 550), moved: false};
+}
+function onMove(e){
+  if(!press && !drag) return;
+  if(press && !drag){
+    if(Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return;
+    clearTimeout(press.t);
+    if(!EDIT){ press = null; return; }   /* normales Scrollen */
+    const el = press.el, id = itemFromEl(el);
+    const g = el.cloneNode(true); g.classList.add('ghost'); document.body.append(g);
+    el.classList.add('drag-src');
+    drag = {id, el, g, inFolder: !!el.closest('#folBox'), target: null, mode: null};
+    press = null;
+  }
+  if(!drag) return;
+  e.preventDefault();
+  drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px';
+  document.querySelectorAll('.drop-into,.drop-before').forEach(x => x.classList.remove('drop-into', 'drop-before'));
+  drag.target = null; drag.mode = null; drag.out = false;
+  if(drag.inFolder){ const box = $('#folBox').getBoundingClientRect(); if(e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom){ drag.out = true; return; } }
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const t = under && under.closest('.app:not(.drag-src):not(.ghost)');
+  if(!t || t.dataset.dock || (drag.inFolder !== !!t.closest('#folBox'))) return;
+  const r = t.querySelector('.ic').getBoundingClientRect();
+  const inner = e.clientX > r.left + r.width * .2 && e.clientX < r.right - r.width * .2 && e.clientY > r.top + r.height * .2 && e.clientY < r.bottom - r.height * .2;
+  drag.target = itemFromEl(t);
+  if(inner && !drag.inFolder && !(drag.el.dataset.f && true)){ drag.mode = 'into'; t.classList.add('drop-into'); }
+  else { drag.mode = 'before'; t.classList.add('drop-before'); }
+}
+async function onUp(e){
+  if(press){ clearTimeout(press.t); const el = press.el; press = null; tap(el); return; }
+  if(!drag) return;
+  const {id, el, g, target, mode, out, inFolder} = drag; drag = null;
+  g.remove(); el.classList.remove('drag-src');
+  document.querySelectorAll('.drop-into,.drop-before').forEach(x => x.classList.remove('drop-into', 'drop-before'));
+  const src = wo(id); if(!src) return;
+  if(out && inFolder){ src.list.splice(src.i, 1); LAYOUT.items.push(id); if(src.f && !src.f.ids.length) LAYOUT.items.splice(LAYOUT.items.indexOf(src.f), 1); await speichereLayout(); render(); return; }
+  if(!target || target === id) return;
+  const item = src.list[src.i];
+  if(mode === 'into'){
+    const tw = wo(target); if(!tw) return;
+    const tItem = tw.list[tw.i];
+    src.list.splice(src.i, 1);
+    if(tItem && tItem.t === 'f'){ tItem.ids.push(id); }
+    else {
+      const v = vById(target), name = v ? standardOrdner(v) : 'Ordner';
+      const nf = {t: 'f', id: 'f' + Date.now().toString(36), name, ids: [target, id]};
+      const k = LAYOUT.items.indexOf(target); LAYOUT.items.splice(k, 1, nf);
+      toast(`Ordner „${name}“ angelegt – Namen im Ordner ändern`);
+    }
+  } else {
+    src.list.splice(src.i, 1);
+    const tw = wo(target); if(!tw) { src.list.splice(src.i, 0, item); return; }
+    tw.list.splice(tw.i, 0, item);
+  }
+  await speichereLayout(); render();
+}
+function tap(el){
+  if(el.dataset.dock){ openDock(el.dataset.dock); return; }
+  if(el.dataset.f){ openFolder(el.dataset.f); return; }
+  if(EDIT) return;
+  if(el.dataset.id) openVertrag(el.dataset.id);
+}
+document.addEventListener('pointerdown', onDown);
+document.addEventListener('pointermove', onMove, {passive: false});
+document.addEventListener('pointerup', onUp);
+document.addEventListener('pointercancel', () => { if(press){ clearTimeout(press.t); press = null; } if(drag){ drag.g.remove(); drag.el.classList.remove('drag-src'); drag = null; } });
+$('#dock').addEventListener('click', e => { const el = e.target.closest('[data-dock]'); if(el) openDock(el.dataset.dock); });
+document.addEventListener('contextmenu', e => { if(e.target.closest('.app')) e.preventDefault(); });
+$('#bEdit').onclick = () => { EDIT = !EDIT; render(); };
+$('#bNewFolder').onclick = async () => { const nf = {t: 'f', id: 'f' + Date.now().toString(36), name: 'Neuer Ordner', ids: []}; LAYOUT.items.unshift(nf); await speichereLayout(); render(); openFolder(nf.id); };
+$('#bReload').onclick = () => start(true);
+
+/* =====================================================================
+   Start
+   ===================================================================== */
+async function start(neu){
+  try{
+    if(MODE === 'onedrive'){
+      const r = await AUTH.handleRedirect();
+      if(!(await AUTH.token())){
+        if(r !== 'none' && !sessionStorage.getItem('vapp.silent')){ sessionStorage.setItem('vapp.silent', '1'); return AUTH.login('none'); }
+        $('#login').classList.add('on'); $('#bLogin').onclick = () => AUTH.login('select_account'); return;
+      }
+      sessionStorage.removeItem('vapp.silent'); $('#login').classList.remove('on');
+    }
+    if(neu) toast('Lade …');
+    await ladeDaten(); await ladeLayout(); render();
+    if(neu) toast('Aktualisiert');
+  }catch(e){
+    if(e.message === 'login'){ localStorage.removeItem('vapp.tok'); $('#login').classList.add('on'); $('#bLogin').onclick = () => AUTH.login('select_account'); return; }
+    $('#hSub').textContent = 'Fehler: ' + e.message; toast(e.message);
+  }
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && V.length && Date.now() - (start.last || 0) > 5 * 60e3){ start.last = Date.now(); start(); } });
+if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+start.last = Date.now(); start();
+</script>
+</body>
+</html>
