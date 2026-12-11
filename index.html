@@ -133,6 +133,10 @@ a{ color:var(--blue); }
 .akt a, .akt button{ background:var(--blue); color:#fff; text-decoration:none; font-size:14px; font-weight:600; padding:8px 12px; border-radius:10px; }
 .akt .sec2{ background:var(--line); color:var(--text); }
 .hinweis{ font-size:14px; color:var(--muted); margin-top:6px; }
+.t-cb{ background:#e3f0ff; color:#0a5bc4; } @media (prefers-color-scheme: dark){ .t-cb{ background:#12304f; color:#8cc4ff } }
+.row .kv{ display:flex; justify-content:space-between; gap:10px; font-size:14px; margin-top:2px; } .row .kv span:first-child{ color:var(--muted); }
+.plus{ color:#1f7a35; font-weight:600; } .minus{ color:#c4261d; }
+[data-cmp]{ cursor:pointer; }
 textarea, input.txt{ width:100%; font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--text); }
 textarea{ min-height:80px; resize:vertical; }
 .btn{ background:var(--blue); color:#fff; font-weight:600; padding:10px 16px; border-radius:10px; margin-top:8px; }
@@ -655,8 +659,39 @@ function jobHtml(j, mitVertrag){
   if(du && j.done) h += `<div class="akt"><button class="sec2" data-du="${esc(j.id)}">✓ Habe ich erledigt</button></div>`;
   return h + '</div>';
 }
+/* --- Vergleiche (JSON aus den Vertragsordnern, über daten.js) inkl. Cashback --- */
+function vergleicheZu(v){
+  return (D.vergleiche || []).filter(c => c.daten && ((String(c.daten.vertragId || '') === String(v.id)) || (v.ordner && c.ordner && (c.ordner === v.ordner || c.ordner.startsWith(String(v.ordner).replace(/\/$/, '') + '/')))));
+}
+const num = x => (x === null || x === undefined || x === '' || isNaN(Number(x))) ? null : Number(x);
+function openVergleich(i, vid){
+  const c = (D.vergleiche || [])[i]; if(!c || !c.daten) return; const x = c.daten;
+  const base = num(x.aktuell && x.aktuell.preisMonat), list = (Array.isArray(x.angebote) ? x.angebote : []).slice();
+  const mitGesamt = list.some(a => num(a.gesamt) !== null);
+  const spar = a => { const p = num(a.preisMonat); if(base === null || p === null) return null; return (base - p) * 12 - (num(a.einmalig) || 0) + (num(a.bonus) || 0) + (num(a.cashback) || 0); };
+  list.sort((a, b) => mitGesamt ? (num(a.gesamt) ?? 1e9) - (num(b.gesamt) ?? 1e9) : (spar(b) ?? -1e9) - (spar(a) ?? -1e9));
+  const cbAny = list.some(a => num(a.cashback) > 0);
+  let b = '';
+  if(x.aktuell) b += `<div class="sec"><h3>Aktuell</h3><div class="card"><div class="row"><b>${esc(x.aktuell.anbieter || '')}</b> ${esc(x.aktuell.tarif || '')}${base !== null ? `<div>${eur(base)} / Monat</div>` : ''}${x.aktuell.details ? `<div class="m">${esc(x.aktuell.details)}</div>` : ''}</div></div></div>`;
+  if(x.empfehlung) b += `<div class="sec"><h3>Empfehlung</h3><div class="card"><div class="row">${ico('spark')} ${esc(x.empfehlung)}${num(x.ersparnisJahr) ? `<div><span class="tag t-ok">spart ca. ${eur(num(x.ersparnisJahr))} im Jahr</span></div>` : ''}</div></div></div>`;
+  b += `<div class="sec"><h3>Angebote (${list.length})</h3><div class="card">${list.map(a => {
+    const s = spar(a), cb = num(a.cashback), link = safeUrl(a.link), cbl = safeUrl(a.cashbackLink);
+    const kv = [['Preis', num(a.preisMonat) !== null ? eur(num(a.preisMonat)) + ' / Monat' + (a.preisHinweis ? ' · ' + a.preisHinweis : '') : ''], ['Einmalig', num(a.einmalig) ? eur(num(a.einmalig)) : ''], ['Bonus', num(a.bonus) ? '−' + eur(num(a.bonus)) : ''], ['Laufzeit', a.laufzeit], [x.gesamtLabel || 'Gesamt', num(a.gesamt) !== null ? eur(num(a.gesamt)) : '']].filter(r => r[1]);
+    return `<div class="row">${a.empfohlen ? '<span class="tag t-ok">empfohlen</span>' : ''}${cb > 0 ? `<span class="tag t-cb">${eur(cb)} Cashback</span>` : ''}<div><b>${esc(a.anbieter || '')}</b> ${esc(a.tarif || '')}</div>${a.leistung ? `<div class="m">${esc(a.leistung)}</div>` : ''}
+      ${kv.map(([k, w]) => `<div class="kv"><span>${esc(k)}</span><span>${esc(w)}</span></div>`).join('')}
+      ${!mitGesamt && s !== null ? `<div class="kv"><span>Ersparnis 1. Jahr</span><span class="${s >= 0 ? 'plus' : 'minus'}">${eur(s)}</span></div>` : ''}
+      ${a.hinweis ? `<div class="m">${esc(a.hinweis)}</div>` : ''}${cb > 0 && a.cashbackHinweis ? `<div class="m">Cashback: ${esc(a.cashbackHinweis)}</div>` : ''}
+      <div class="akt">${link ? `<a class="sec2" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${ico('link')} Zum Tarif</a>` : ''}${cb > 0 && cbl ? `<a href="${esc(cbl)}" target="_blank" rel="noopener noreferrer">${ico('spark')} Über ${esc(a.cashbackPortal || 'Shoop')} abschließen</a>` : ''}</div></div>`;
+  }).join('')}</div>${cbAny ? '<div class="recht">Cashback nur bei Abschluss direkt über den Portal-Link; Auszahlung meist nach einigen Monaten. In der Ersparnis eingerechnet.</div>' : ''}</div>`;
+  if(Array.isArray(x.schritte) && x.schritte.length) b += `<div class="sec"><h3>Nächste Schritte</h3><div class="card">${x.schritte.map((s, k) => `<div class="row">${k + 1}. ${esc(s)}</div>`).join('')}</div></div>`;
+  if(x.hinweis) b += `<div class="recht">${esc(x.hinweis)}</div>`;
+  if(Array.isArray(x.quellen) && x.quellen.length) b += `<div class="sec"><h3>Quellen</h3><div class="card files">${x.quellen.filter(q => safeUrl(q.url)).map(q => `<a href="${esc(safeUrl(q.url))}" target="_blank" rel="noopener noreferrer">${esc(q.titel || q.url)} ↗</a>`).join('')}</div></div>`;
+  if(vid) b += `<div class="akt"><button class="sec2" data-v="${esc(vid)}">‹ Zurück zum Vertrag</button></div>`;
+  openSheet(`<div class="ic">${ico('search')}</div><div><h2>${esc(x.titel || c.titel)}</h2><div class="k">Vergleich${x.datum ? ' · ' + fmt(parseDate(x.datum)) : ''}</div></div>`, b);
+}
+let OFFENV = null;
 function openVertrag(id){
-  const v = vById(id); if(!v) return;
+  const v = vById(id); if(!v) return; OFFENV = v.id;
   const neuKeys = new Set(ungelesen(v));
   const vj = jobsZu(v).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
   const du = vj.filter(j => duAufgabe(j)), rest = vj.filter(j => !duAufgabe(j));
@@ -672,6 +707,8 @@ function openVertrag(id){
   if(kb || kLink) b += `<div class="sec"><h3>Kündigung</h3><div class="card"><div class="row">${kb ? `${kbTag(kb)} <span>${esc(kbKurz(kb))}</span>` : ''}${kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : ''}${kb ? `<details class="mehr"><summary>Details</summary>${esc(kb.text)}</details>` : ''}</div></div><div class="recht">⚖ Keine Rechtsberatung</div></div>`;
   if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row">${terminTag(parseDate(r.datum))} ${esc(r.text)}</div>`).join('')}</div></div>`;
   if(verlauf.length) b += `<div class="sec"><h3>Verlauf</h3><div class="card">${verlauf.map(e => `<div class="row">${neuKeys.has(evKey(v, e)) ? '<span class="neu">neu</span>' : ''}<span class="m">${fmt(parseDate(e.datum))}</span><div>${esc(e.text)}</div></div>`).join('')}</div></div>`;
+  const vgl = vergleicheZu(v);
+  if(vgl.length) b += `<div class="sec"><h3>Vergleiche</h3><div class="card">${vgl.map(c => { const an = c.daten.angebote || [], cb = Math.max(0, ...an.map(a => num(a.cashback) || 0)); return `<div class="row" data-cmp="${D.vergleiche.indexOf(c)}"><b>${esc(c.titel)}</b>${cb > 0 ? ` <span class="tag t-cb">bis ${eur(cb)} Cashback</span>` : ''}<div class="m">${an.length} Angebote${c.daten.datum ? ' · ' + fmt(parseDate(c.daten.datum)) : ''}</div></div>`; }).join('')}</div></div>`;
   if(rest.length) b += `<div class="sec"><h3>Aufträge an Claude</h3><div class="card">${rest.map(j => jobHtml(j)).join('')}</div></div>`;
   b += `<div class="sec"><h3>Claude fragen</h3><textarea id="qText" placeholder="z. B. Lohnt sich ein Wechsel? Was ist im Schadenfall versichert?"></textarea><button class="btn" id="qSend">Als Auftrag senden</button></div>`;
   b += `<div class="sec"><h3 class="h3row">Dokumente (${files.length}) <button class="scmini" id="vScan">${ico('camera')} Scannen</button></h3><div class="card files">${files.slice(0, 200).map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.d)}</span></a>`).join('') || '<div class="row m">Keine Dateien</div>'}</div></div>`;
@@ -833,7 +870,8 @@ function openDock(k){
 /* Klicks im Sheet */
 $('#sBody').addEventListener('click', async e => {
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); SRC.open(o.dataset.open); return; }
-  const v = e.target.closest('[data-v]'); if(v && !e.target.closest('a,button,textarea')){ openVertrag(v.dataset.v); return; }
+  const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ openVergleich(+cm.dataset.cmp, OFFENV); return; }
+  const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ openVertrag(v.dataset.v); return; }
   const d = e.target.closest('[data-du]');
   if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); await speichern(); toast('Abgehakt.'); d.closest('.row').remove(); } return; }
   const a = e.target.closest('[data-antwbtn]');
