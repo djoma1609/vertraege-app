@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Verträge">
 <meta name="theme-color" content="#1d2b44">
 <meta name="referrer" content="no-referrer">
@@ -204,6 +204,7 @@ textarea{ min-height:80px; resize:vertical; }
       <button class="pillbtn" id="bEdit">Bearbeiten</button>
     </div>
     <div class="sub" id="hSub"></div>
+    <div class="sub" id="mess" style="font-size:11px;opacity:.6"></div>
   </div>
   <div id="grid"></div>
   <div id="dock"></div>
@@ -626,7 +627,12 @@ function closeFolder(){ OPENF = null; $('#fol').classList.remove('on'); }
 function appHoehe(){
   const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches, st = document.documentElement.style;
   const voll = innerHeight >= innerWidth ? screen.height : screen.width;
-  if(sa && voll - innerHeight > 20) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
+  /* Test Statusleiste "black" (undurchsichtig): iOS zieht deren Hoehe schon ab, Streifen unten erst ab > 80 */
+  if(sa && voll - innerHeight > 80) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
+  const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(p); const cs = getComputedStyle(p), m = document.getElementById('mess');
+  if(m && sa) m.textContent = `Test: Bildschirm ${voll} · sichtbar ${innerHeight} · oben ${parseInt(cs.paddingTop)} · unten ${parseInt(cs.paddingBottom)}`;
+  p.remove();
 }
 appHoehe(); addEventListener('resize', appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
 /* "2026-12-11 09:57" ->"Stand heute, 09:57" / "gestern" / "10.12., 09:57" */
