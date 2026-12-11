@@ -48,11 +48,17 @@ body{ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Robo
   -webkit-user-select:none; user-select:none; }
 button{ font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
 a{ color:var(--blue); }
-#home{ position:fixed; inset:0; display:flex; flex-direction:column; padding-top:calc(var(--sat) + 10px); }
-.top{ display:flex; align-items:flex-end; justify-content:space-between; padding:6px 22px 10px; gap:10px; }
-.top h1{ margin:0; font-size:28px; font-weight:700; letter-spacing:-.3px; }
-.top .sub{ font-size:13px; opacity:.8; margin-top:2px; }
-.top .acts{ display:flex; gap:8px; }
+/* iOS-Web-App: "inset:0" endet dort oberhalb der Home-Leiste -> volle Bildschirmhöhe erzwingen */
+html{ background:var(--bg1); }
+#home{ position:fixed; top:0; left:0; right:0; height:100vh; height:var(--appH, 100dvh); display:flex; flex-direction:column; padding-top:calc(var(--sat) + 6px); }
+.top{ display:grid; grid-template-columns:1fr auto; align-items:center; padding:4px 20px 12px; column-gap:10px; row-gap:6px; }
+.top h1{ margin:0; font-size:clamp(26px, 8vw, 32px); white-space:nowrap; font-weight:700; letter-spacing:-.6px; line-height:1.1; text-shadow:0 1px 6px rgba(0,0,0,.2); }
+.top .sub{ grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
+.top .sub .chip{ background:var(--glass); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); padding:3px 10px; border-radius:12px; font-weight:600; display:inline-flex; align-items:center; gap:5px; }
+.top .sub .chip.neu i{ width:7px; height:7px; border-radius:50%; background:var(--red); box-shadow:0 0 0 2px rgba(255,59,48,.3); }
+.top .sub .stand{ opacity:.7; margin-left:2px; }
+.top .acts{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+.top .acts .pillbtn{ padding:7px 11px; }
 .pillbtn{ background:var(--glass); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); padding:7px 13px; border-radius:20px; font-size:14px; font-weight:600; }
 .pillbtn.on{ background:#fff; color:#000; }
 #grid{ flex:1; overflow-y:auto; overflow-x:hidden; padding:8px 14px 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; align-content:start; -webkit-overflow-scrolling:touch; }
@@ -80,7 +86,7 @@ a{ color:var(--blue); }
 .ghost{ position:fixed; z-index:50; pointer-events:none; transform:translate(-50%,-50%) scale(1.12); }
 .ghost .lbl{ display:none; }
 /* Dock */
-#dock{ margin:0 10px calc(var(--sab) + 10px); padding:10px 8px; border-radius:30px; background:var(--glass); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; justify-content:space-around; }
+#dock{ margin:0 10px max(10px, calc(var(--sab) - 8px)); padding:10px 8px; border-radius:30px; background:var(--glass); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; justify-content:space-around; }
 #dock .app .ic{ background:linear-gradient(160deg,#fff,#e9eef7); color:#fff; }
 #dock .app .ic .i{ width:52%; height:52%; stroke-width:2.2; }
 #dock .d-du .ic{ background:linear-gradient(165deg,#5fdc7e,#1fa34a); }
@@ -190,13 +196,14 @@ textarea{ min-height:80px; resize:vertical; }
 <body>
 <div id="home">
   <div class="top">
-    <div><h1 id="hTitle">Verträge</h1><div class="sub" id="hSub"></div></div>
+    <h1 id="hTitle">Verträge</h1>
     <div class="acts">
       <span id="editbar" style="gap:8px"><button class="pillbtn" id="bNewFolder">＋ Ordner</button><button class="pillbtn" id="bLogout" hidden>Abmelden</button></span>
       <button class="pillbtn" id="bScan" title="Dokument scannen" aria-label="Dokument scannen"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
       <button class="pillbtn" id="bReload" title="Neu laden" aria-label="Neu laden"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
       <button class="pillbtn" id="bEdit">Bearbeiten</button>
     </div>
+    <div class="sub" id="hSub"></div>
   </div>
   <div id="grid"></div>
   <div id="dock"></div>
@@ -593,7 +600,7 @@ function render(){
   ].map(([k, i, l, n]) => `<div class="app d-${k}" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${k === 'du' ? ' du' : ''}">${n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
   if(!render.intro && LAYOUT.items.length){ render.intro = true; const g = $('#grid'); [...g.children].forEach((el, i) => el.style.animationDelay = Math.min(i, 24) * 22 + 'ms'); g.classList.add('intro'); setTimeout(() => g.classList.remove('intro'), 1400); }
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
-  $('#hSub').textContent = `${V.filter(v => !v.fremd && !v.ende).length} aktive Verträge · ${neu ? neu + ' neue Meldungen · ' : ''}Stand ${D.stand || '–'}${MODE === 'vorschau' ? (BEISPIEL ? ' · Testmodus (Beispieldaten)' : ' · Vorschau (PC)') : ''}`;
+  $('#hSub').innerHTML = `<span class="chip">${V.filter(v => !v.fremd && !v.ende).length} aktiv</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<span class="stand">${standText(D.stand)}</span>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
   if(OPENF) renderFolder();
 }
 function renderFolder(){
@@ -614,6 +621,21 @@ function openFolder(id){
 function closeFolder(){ OPENF = null; $('#fol').classList.remove('on'); }
 
 /* --- Sheet (Detailseite und Listen) --- */
+/* Home-Bildschirm-App auf dem iPhone: Höhe = ganzer Bildschirm (sonst bleibt unten ein Streifen frei) */
+function appHoehe(){
+  const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if(!sa) return document.documentElement.style.removeProperty('--appH');
+  const hoch = innerHeight >= innerWidth, h = hoch ? Math.max(innerHeight, screen.height) : Math.max(innerHeight, screen.width);
+  document.documentElement.style.setProperty('--appH', h + 'px');
+}
+appHoehe(); addEventListener('resize', appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
+/* "2026-12-11 09:57" ->"Stand heute, 09:57" / "gestern" / "10.12., 09:57" */
+function standText(s){
+  const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}:\d{2}))?/); if(!m) return s ? 'Stand ' + esc(s) : '';
+  const d = new Date(+m[1], m[2] - 1, +m[3]), h = new Date(); h.setHours(0, 0, 0, 0);
+  const t = Math.round((h - d) / 864e5), tag = t === 0 ? 'heute' : t === 1 ? 'gestern' : `${m[3]}.${m[2]}.`;
+  return `Stand ${tag}${m[4] ? ', ' + m[4] : ''}`;
+}
 function openSheet(head, body){
   const offen = $('#sheet').classList.contains('on');
   $('#sHead').innerHTML = head + '<button class="x" id="sClose">Fertig</button>'; $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
