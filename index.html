@@ -44,13 +44,13 @@ body.sheet-on #home{ transform:scale(.94); filter:brightness(.7) saturate(.9); }
 [hidden]{ display:none !important; }
 html,body{ margin:0; height:100%; }
 body{ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; color:#fff; overflow:hidden;
-  background:radial-gradient(120% 80% at 10% 0%, var(--bg3) 0%, transparent 60%), radial-gradient(100% 70% at 100% 100%, #2f6f7a 0%, transparent 55%), linear-gradient(160deg,var(--bg1),var(--bg2));
+  background:radial-gradient(120% 80% at 10% 0%, var(--bg3) 0%, transparent 60%), radial-gradient(90% 45% at 100% 62%, rgba(47,111,122,.85) 0%, transparent 70%), linear-gradient(180deg,var(--bg1),var(--bg2));
   -webkit-user-select:none; user-select:none; }
 button{ font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
 a{ color:var(--blue); }
-/* iOS-Web-App: "inset:0" endet dort oberhalb der Home-Leiste -> volle Bildschirmhöhe erzwingen */
-html{ background:var(--bg1); }
-#home{ position:fixed; top:0; left:0; right:0; height:100vh; height:var(--appH, 100dvh); display:flex; flex-direction:column; padding-top:calc(var(--sat) + 6px); }
+/* iOS-Web-App: unter dem sichtbaren Bereich kann ein Streifen bleiben, den nur die Seitenfarbe füllt -> gleiche Farbe wie der Hintergrund unten */
+html{ background:#3b4f78; }
+#home{ position:fixed; inset:0; display:flex; flex-direction:column; padding-top:calc(var(--sat) + 6px); }
 .top{ display:grid; grid-template-columns:1fr auto; align-items:center; padding:4px 20px 12px; column-gap:10px; row-gap:6px; }
 .top h1{ margin:0; font-size:clamp(26px, 8vw, 32px); white-space:nowrap; font-weight:700; letter-spacing:-.6px; line-height:1.1; text-shadow:0 1px 6px rgba(0,0,0,.2); }
 .top .sub{ grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
@@ -86,7 +86,7 @@ html{ background:var(--bg1); }
 .ghost{ position:fixed; z-index:50; pointer-events:none; transform:translate(-50%,-50%) scale(1.12); }
 .ghost .lbl{ display:none; }
 /* Dock */
-#dock{ margin:0 10px max(10px, calc(var(--sab) - 8px)); padding:10px 8px; border-radius:30px; background:var(--glass); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; justify-content:space-around; }
+#dock{ margin:0 10px var(--dockB, max(10px, calc(var(--sab) - 8px))); padding:10px 8px; border-radius:30px; background:var(--glass); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; justify-content:space-around; }
 #dock .app .ic{ background:linear-gradient(160deg,#fff,#e9eef7); color:#fff; }
 #dock .app .ic .i{ width:52%; height:52%; stroke-width:2.2; }
 #dock .d-du .ic{ background:linear-gradient(165deg,#5fdc7e,#1fa34a); }
@@ -621,12 +621,12 @@ function openFolder(id){
 function closeFolder(){ OPENF = null; $('#fol').classList.remove('on'); }
 
 /* --- Sheet (Detailseite und Listen) --- */
-/* Home-Bildschirm-App auf dem iPhone: Höhe = ganzer Bildschirm (sonst bleibt unten ein Streifen frei) */
+/* Home-Bildschirm-App auf dem iPhone: reserviert iOS unten schon einen Streifen (sichtbare Höhe deutlich
+   kleiner als der Bildschirm), braucht das Dock keinen zusätzlichen Abstand für die Home-Leiste. */
 function appHoehe(){
-  const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  if(!sa) return document.documentElement.style.removeProperty('--appH');
-  const hoch = innerHeight >= innerWidth, h = hoch ? Math.max(innerHeight, screen.height) : Math.max(innerHeight, screen.width);
-  document.documentElement.style.setProperty('--appH', h + 'px');
+  const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches, st = document.documentElement.style;
+  const voll = innerHeight >= innerWidth ? screen.height : screen.width;
+  if(sa && voll - innerHeight > 20) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
 }
 appHoehe(); addEventListener('resize', appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
 /* "2026-12-11 09:57" ->"Stand heute, 09:57" / "gestern" / "10.12., 09:57" */
