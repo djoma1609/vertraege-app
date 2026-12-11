@@ -21,7 +21,23 @@
   --red:#ff3b30; --blue:#0a84ff; --green:#34c759; --orange:#ff9500; --purple:#af52de;
   --icon:62px; --r:14px;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+  --spring:cubic-bezier(.32,.72,0,1);
 }
+/* Symbole (eigene Strichzeichnungen, Farbe = Textfarbe) */
+.i{ width:1.15em; height:1.15em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:-.2em; flex:0 0 auto; }
+/* Bewegung: Startbildschirm tritt zurück, Antippen federt */
+#home{ transition:transform .5s var(--spring), filter .5s ease; transform-origin:50% 0; }
+body.sheet-on #home{ transform:scale(.94); filter:brightness(.7) saturate(.9); }
+.app .ic{ transition:transform .35s var(--spring); }
+.app:active .ic{ transform:scale(.88); transition-duration:.12s; }
+.pillbtn{ transition:transform .3s var(--spring), background .2s; }
+.pillbtn:active{ transform:scale(.92); }
+.intro > .app{ animation:pop .6s var(--spring) both; }
+@keyframes pop{ from{ opacity:0; transform:scale(.6) translateY(14px) } to{ opacity:1; transform:none } }
+.row[data-v], .files a, .akt a, .akt button, .btn, .scbig{ transition:background .2s, transform .25s var(--spring); }
+.row[data-v]:active, .files a:active{ background:var(--line); }
+.akt a:active, .akt button:active, .btn:active, .scbig:active{ transform:scale(.96); }
+@media (prefers-reduced-motion: reduce){ *, *::before, *::after{ animation-duration:.01ms !important; transition-duration:.01ms !important; } }
 @media (prefers-color-scheme: dark){ :root{ --sheet:#000; --card:#1c1c1e; --text:#f2f2f7; --muted:#98989f; --line:#2c2c2e; } }
 @media (min-width:700px){ :root{ --icon:72px; } }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -65,23 +81,36 @@ a{ color:var(--blue); }
 .ghost .lbl{ display:none; }
 /* Dock */
 #dock{ margin:0 10px calc(var(--sab) + 10px); padding:10px 8px; border-radius:30px; background:var(--glass); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; justify-content:space-around; }
-#dock .app .ic{ background:linear-gradient(160deg,#fff,#e9eef7); font-size:calc(var(--icon) * .46); }
+#dock .app .ic{ background:linear-gradient(160deg,#fff,#e9eef7); color:#fff; }
+#dock .app .ic .i{ width:52%; height:52%; stroke-width:2.2; }
+#dock .d-du .ic{ background:linear-gradient(165deg,#5fdc7e,#1fa34a); }
+#dock .d-claude .ic{ background:linear-gradient(165deg,#a07bff,#5a3fd6); }
+#dock .d-claude .ic .i{ fill:currentColor; stroke-width:1.2; }
+#dock .d-suche .ic{ background:linear-gradient(165deg,#6fb8ff,#1468e0); }
+#dock .d-termine .ic{ background:#fff; color:#1c1c1e; flex-direction:column; justify-content:flex-start; padding-top:calc(var(--icon) * .1); }
+.calic b{ display:block; color:#ff3b30; font-size:calc(var(--icon) * .17); font-weight:600; line-height:1; text-align:center; }
+.calic span{ display:block; font-size:calc(var(--icon) * .44); font-weight:300; line-height:1.05; text-align:center; letter-spacing:-1px; }
 #dock .app .lbl{ font-size:11px; }
 /* Ordner offen */
-#fol{ position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.25); backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); }
-#fol.on{ display:flex; }
-#fol .panel{ width:min(92vw,560px); padding:16px 16px 22px; }
+#fol{ position:fixed; inset:0; z-index:20; display:flex; visibility:hidden; opacity:0; align-items:center; justify-content:center; background:rgba(0,0,0,.25); backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); transition:opacity .3s ease, visibility 0s linear .45s; }
+#fol.on{ visibility:visible; opacity:1; transition:opacity .3s ease, visibility 0s; }
+#fol .panel{ width:min(92vw,560px); padding:16px 16px 22px; transform:scale(.25); transition:transform .5s var(--spring); }
+#fol.on .panel{ transform:none; }
 #fol .fname{ font-size:28px; font-weight:700; text-align:center; margin:0 0 16px; text-shadow:0 1px 3px rgba(0,0,0,.4); }
 #fol input.fname{ width:100%; background:rgba(255,255,255,.2); border:0; border-radius:12px; color:#fff; padding:6px 10px; }
 #fol .box{ background:var(--glass); border-radius:34px; padding:22px 14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; max-height:62vh; overflow-y:auto; }
 #fol .hint{ text-align:center; font-size:12px; opacity:.85; margin-top:10px; }
 /* Sheet (Detail, Listen) */
-#sheet{ position:fixed; inset:0; z-index:30; display:none; background:rgba(0,0,0,.35); }
-#sheet.on{ display:block; }
-#sheet .s{ position:absolute; left:0; right:0; bottom:0; top:calc(var(--sat) + 14px); background:var(--sheet); color:var(--text); border-radius:14px 14px 0 0; display:flex; flex-direction:column; -webkit-user-select:text; user-select:text; animation:up .22s ease-out; }
-@keyframes up{ from{ transform:translateY(40px); opacity:.4 } to{ transform:none; opacity:1 } }
-@media (min-width:700px){ #sheet .s{ left:50%; width:min(680px,92vw); transform:translateX(-50%); top:6vh; bottom:6vh; border-radius:16px; animation:none; } }
-.shead{ display:flex; align-items:center; gap:12px; padding:14px 16px 10px; border-bottom:1px solid var(--line); }
+#sheet{ position:fixed; inset:0; z-index:30; visibility:hidden; background:rgba(0,0,0,0); transition:background .4s ease, visibility 0s linear .5s; }
+#sheet.on{ visibility:visible; background:rgba(0,0,0,.35); transition:background .4s ease, visibility 0s; }
+#sheet .s{ position:absolute; left:0; right:0; bottom:0; top:calc(var(--sat) + 14px); background:var(--sheet); color:var(--text); border-radius:16px 16px 0 0; display:flex; flex-direction:column; -webkit-user-select:text; user-select:text; transform:translateY(105%); transition:transform .5s var(--spring); box-shadow:0 -6px 30px rgba(0,0,0,.18); will-change:transform; }
+#sheet.on .s{ transform:none; }
+#sheet.drag .s{ transition:none; }
+.grab{ position:absolute; top:6px; left:50%; width:38px; height:5px; margin-left:-19px; border-radius:3px; background:var(--muted); opacity:.35; }
+@media (min-width:700px){ #sheet .s{ left:50%; width:min(680px,92vw); top:6vh; bottom:6vh; border-radius:18px; transform:translate(-50%, 30px) scale(.96); opacity:0; transition:transform .45s var(--spring), opacity .25s ease; } #sheet.on .s{ transform:translateX(-50%); opacity:1; } .grab{ display:none; } }
+.swap{ animation:swap .32s var(--spring); }
+@keyframes swap{ from{ opacity:0; transform:translateX(14px) } to{ opacity:1; transform:none } }
+.shead{ display:flex; align-items:center; gap:12px; padding:18px 16px 10px; border-bottom:1px solid var(--line); }
 .shead .ic{ --icon:48px; flex:0 0 auto; box-shadow:none; border:1px solid var(--line); }
 .shead h2{ margin:0; font-size:19px; }
 .shead .k{ font-size:13px; color:var(--muted); }
@@ -111,12 +140,45 @@ textarea{ min-height:80px; resize:vertical; }
 .files a:last-child{ border-bottom:0; }
 .files a .m{ color:var(--muted); font-size:12px; }
 .search{ margin:6px 0 4px; }
-#toast{ position:fixed; left:50%; bottom:calc(var(--sab) + 110px); transform:translateX(-50%); background:rgba(30,30,30,.92); color:#fff; padding:10px 16px; border-radius:14px; font-size:14px; z-index:60; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; text-align:center; }
-#toast.on{ opacity:1; }
+#toast{ position:fixed; left:50%; bottom:calc(var(--sab) + 110px); transform:translate(-50%, 16px) scale(.96); background:rgba(30,30,30,.88); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); color:#fff; padding:10px 16px; border-radius:16px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s ease, transform .45s var(--spring); pointer-events:none; max-width:90vw; text-align:center; }
+#toast.on{ opacity:1; transform:translate(-50%, 0); }
 #login{ position:fixed; inset:0; z-index:40; display:none; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; padding:30px; }
 #login.on{ display:flex; }
 #login .big{ font-size:30px; font-weight:700; }
 #login .btn{ font-size:17px; padding:13px 22px; }
+.tiles{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.tile{ background:var(--card); border-radius:12px; padding:10px; border:2px solid transparent; min-width:0; overflow-wrap:anywhere; }
+.tile.t-bad{ border-color:var(--red); } .tile.t-warn{ border-color:var(--orange); }
+.tile .n{ font-size:26px; font-weight:700; line-height:1.15; }
+.tile .m{ font-size:12px; color:var(--muted); }
+.sum{ font-size:14px; margin:8px 4px 0; }
+.recht{ font-size:12px; color:var(--muted); margin:8px 4px 0; }
+.h3row{ display:flex; align-items:center; justify-content:space-between; }
+.scmini{ display:inline-flex; align-items:center; gap:5px; background:var(--blue); color:#fff; font-size:13px; font-weight:600; padding:5px 11px; border-radius:14px; text-transform:none; letter-spacing:0; }
+.scbtns{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 12px; }
+.scbig{ display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--card); border-radius:16px; padding:18px 8px 14px; cursor:pointer; }
+.scbig .rund{ width:54px; height:54px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; background:linear-gradient(165deg,#6fb8ff,#1468e0); }
+.scbig .rund.b{ background:linear-gradient(165deg,#ffb35c,#f2711c); }
+.scbig .rund .i{ width:26px; height:26px; }
+.scbig span{ font-size:15px; font-weight:600; color:var(--blue); }
+.pillbtn .i{ width:17px; height:17px; vertical-align:-3px; }
+.akt a, .akt button{ display:inline-flex; align-items:center; gap:6px; }
+.hinweis .i{ color:var(--orange); margin-right:4px; }
+.scgrid{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+.scpg{ position:relative; aspect-ratio:3/4; border-radius:10px; overflow:hidden; background:var(--card); border:1px solid var(--line); }
+.scpg img{ width:100%; height:100%; object-fit:cover; display:block; }
+.scpg span{ position:absolute; left:6px; bottom:6px; background:rgba(0,0,0,.6); color:#fff; font-size:12px; font-weight:600; border-radius:8px; padding:1px 7px; max-width:85%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.scpg.pdf{ display:flex; align-items:center; justify-content:center; color:var(--muted); }
+.scx{ position:absolute; top:4px; right:4px; width:28px; height:28px; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:13px; }
+.schint{ text-align:center; color:var(--muted); font-size:14px; margin:8px 0 12px; }
+.btn:disabled{ opacity:.45; }
+.mehr{ margin-top:6px; font-size:13px; color:var(--muted); }
+.mehr summary{ cursor:pointer; color:var(--blue); }
+.r90{ display:flex; align-items:center; gap:10px; }
+.r90 .ic{ --icon:34px; flex:0 0 auto; box-shadow:none; border:1px solid var(--line); }
+.r90 .t{ flex:1; min-width:0; }
+.r90 .t b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.r90 .p{ font-weight:600; white-space:nowrap; font-size:14px; }
 #editbar{ display:none; }
 .edit #editbar{ display:flex; }
 </style>
@@ -126,8 +188,9 @@ textarea{ min-height:80px; resize:vertical; }
   <div class="top">
     <div><h1 id="hTitle">Verträge</h1><div class="sub" id="hSub"></div></div>
     <div class="acts">
-      <span id="editbar" style="gap:8px"><button class="pillbtn" id="bNewFolder">＋ Ordner</button></span>
-      <button class="pillbtn" id="bReload" title="Neu laden">↻</button>
+      <span id="editbar" style="gap:8px"><button class="pillbtn" id="bNewFolder">＋ Ordner</button><button class="pillbtn" id="bLogout" hidden>Abmelden</button></span>
+      <button class="pillbtn" id="bScan" title="Dokument scannen" aria-label="Dokument scannen"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
+      <button class="pillbtn" id="bReload" title="Neu laden" aria-label="Neu laden"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
       <button class="pillbtn" id="bEdit">Bearbeiten</button>
     </div>
   </div>
@@ -135,7 +198,7 @@ textarea{ min-height:80px; resize:vertical; }
   <div id="dock"></div>
 </div>
 <div id="fol"><div class="panel"><div id="folName"></div><div class="box" id="folBox"></div><div class="hint" id="folHint"></div></div></div>
-<div id="sheet"><div class="s"><div class="shead" id="sHead"></div><div class="sbody" id="sBody"></div></div></div>
+<div id="sheet"><div class="s"><div class="grab"></div><div class="shead" id="sHead"></div><div class="sbody" id="sBody"></div></div></div>
 <div id="login"><div class="big">Verträge</div><div id="loginText">Mit deinem Microsoft-Konto anmelden, um die Verträge aus OneDrive zu laden.</div><button class="btn" id="bLogin">Mit Microsoft anmelden</button></div>
 <div id="toast"></div>
 
@@ -149,7 +212,10 @@ function parseDate(s){ if(!s) return null; let m = String(s).match(/(\d{4})-(\d{
 const days = d => Math.round((d - today) / 864e5);
 const fmt = d => d ? d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}) : '–';
 const eur = n => n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
-const LS = { get(k,d){ try{ return JSON.parse(localStorage.getItem('vapp.'+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem('vapp.'+k, JSON.stringify(v)) }catch(e){} } };
+/* Teststufe: am PC mit ?beispiel → erfundene Beispieldaten (cockpit/test/beispieldaten.js), eigener Speicher, nie OneDrive */
+const BEISPIEL = new URLSearchParams(location.search).has('beispiel') && location.protocol !== 'https:';
+const LSP = BEISPIEL ? 'vapp.test.' : 'vapp.';
+const LS = { get(k,d){ try{ return JSON.parse(localStorage.getItem(LSP+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem(LSP+k, JSON.stringify(v)) }catch(e){} } };
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
 const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
 
@@ -173,11 +239,15 @@ const AUTH = {
     if(prompt) p.set('prompt', prompt);
     location.assign(`${CFG.authority}/oauth2/v2.0/authorize?${p}`);
   },
+  /* Token-Speicher (Sicherheit, 10.12.2026): Zugriffstoken nur im Arbeitsspeicher; das Refresh-Token verschlüsselt
+     (AES-GCM, Schlüssel nicht auslesbar) in IndexedDB statt im Klartext im localStorage. */
+  mem: {access: null, exp: 0, p: null},
   async tokenRequest(body){
     const r = await fetch(`${CFG.authority}/oauth2/v2.0/token`, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({client_id: CFG.clientId, scope: AUTH.scopes, ...body})});
     const j = await r.json(); if(!r.ok) throw new Error(j.error_description || j.error || r.status);
-    const t = {access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in - 120) * 1000};
-    LS.set('tok', t); return t;
+    AUTH.mem.access = j.access_token; AUTH.mem.exp = Date.now() + (j.expires_in - 120) * 1000;
+    if(j.refresh_token) await KS.saveRefresh(j.refresh_token);
+    return {access: j.access_token};
   },
   /* Rückkehr von der Anmeldeseite: Code gegen Token tauschen. Rückgabe: true (angemeldet), 'none' (stille Anmeldung ging nicht) */
   async handleRedirect(){
@@ -191,12 +261,29 @@ const AUTH = {
     return true;
   },
   async token(){
-    const t = LS.get('tok', null);
-    if(t && t.access && t.exp > Date.now()) return t.access;
-    if(t && t.refresh){ try{ return (await AUTH.tokenRequest({grant_type: 'refresh_token', refresh_token: t.refresh})).access; }catch(e){} }
-    return null;
+    if(AUTH.mem.access && AUTH.mem.exp > Date.now()) return AUTH.mem.access;
+    if(!AUTH.mem.p) AUTH.mem.p = (async () => {   /* nur ein Erneuern gleichzeitig */
+      const alt = LS.get('tok', null);            /* Umzug aus älteren Versionen: Klartext-Token entfernen */
+      if(alt){ localStorage.removeItem('vapp.tok'); if(alt.refresh) await KS.saveRefresh(alt.refresh); }
+      const rt = await KS.loadRefresh();
+      if(rt){ try{ return (await AUTH.tokenRequest({grant_type: 'refresh_token', refresh_token: rt})).access; }catch(e){} }
+      return null;
+    })().finally(() => { AUTH.mem.p = null; });
+    return AUTH.mem.p;
   },
-  logout(){ localStorage.removeItem('vapp.tok'); localStorage.removeItem('vapp.basis'); location.reload(); }
+  async vergessen(){ AUTH.mem.access = null; AUTH.mem.exp = 0; localStorage.removeItem('vapp.tok'); await KS.del('rt'); },
+  async logout(){ await AUTH.vergessen(); localStorage.removeItem('vapp.basis'); location.replace(AUTH.redirect); }
+};
+/* Kleiner Schlüssel-Speicher in IndexedDB (CryptoKey bleibt nicht exportierbar) */
+const KS = {
+  db(){ return new Promise((res, rej) => { const r = indexedDB.open('vapp', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async op(mode, fn){ try{ const db = await KS.db(); return await new Promise(res => { const t = db.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => res(null); }); }catch(e){ return null; } },
+  get: k => KS.op('readonly', s => s.get(k)),
+  set: (k, v) => KS.op('readwrite', s => s.put(v, k)),
+  del: k => KS.op('readwrite', s => s.delete(k)),
+  async key(){ let k = await KS.get('key'); if(!k){ k = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']); await KS.set('key', k); } return k; },
+  async saveRefresh(rt){ try{ const iv = crypto.getRandomValues(new Uint8Array(12)); const c = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await KS.key(), new TextEncoder().encode(rt)); await KS.set('rt', {iv, c}); }catch(e){} },
+  async loadRefresh(){ const x = await KS.get('rt'); if(!x) return null; try{ return new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: x.iv}, await KS.key(), x.c)); }catch(e){ return null; } }
 };
 
 /* --- Microsoft Graph: Ordner finden (eigener oder geteilter), Dateien lesen/schreiben --- */
@@ -249,7 +336,15 @@ const SRC = {
    ===================================================================== */
 let D = {vertraege: [], dateien: [], logos: [], erinnerungen: [], auftraege: [], erledigt: [], offen: [], vergleiche: []};
 let jobs = [], reminders = [], erledigt = [], V = [], LOGOS = {};
-const EIGENE = ['Denis','Anastasia','Denis & Anastasia',''];
+/* Eigene Inhaber kommen aus den Daten (daten.js „eigene“), damit keine Namen im öffentlichen Code stehen.
+   Ohne Angabe: die Personen aus dem häufigsten gemeinsamen Inhaber („A & B“). */
+let EIGENE = [''];
+function eigeneBestimmen(){
+  if(Array.isArray(D.eigene) && D.eigene.length){ EIGENE = [...D.eigene.map(String), '']; return; }
+  const n = {}; (D.vertraege || []).forEach(v => { const s = String(v.inhaber || '').trim(); if(/&/.test(s)) n[s] = (n[s] || 0) + 1; });
+  const top = Object.keys(n).sort((a,b) => n[b] - n[a])[0];
+  EIGENE = top ? [top, ...top.split(/\s*&\s*/), ''] : [''];
+}
 function mergeById(local, file){
   const m = new Map();
   (file || []).forEach(x => { if(x && x.id != null) m.set(String(x.id), x); });
@@ -264,7 +359,7 @@ function mergeById(local, file){
 function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => { s.remove(); res(); }; s.onerror = () => { s.remove(); rej(new Error('nicht gefunden: ' + src)); }; document.head.append(s); }); }
 async function ladeDaten(){
   if(MODE === 'vorschau'){
-    await loadScript('../cockpit/daten.js?t=' + Date.now());
+    await loadScript((BEISPIEL ? '../cockpit/test/beispieldaten.js' : '../cockpit/daten.js') + '?t=' + Date.now());
     D = window.COCKPIT;
     jobs = mergeById(LS.get('jobsLokal', []), D.auftraege); reminders = D.erinnerungen || []; erledigt = D.erledigt || [];
   } else {
@@ -276,8 +371,10 @@ async function ladeDaten(){
     jobs = mergeById(a || [], D.auftraege); reminders = mergeById(e || [], D.erinnerungen); erledigt = mergeById(r || [], D.erledigt);
     if(Array.isArray(v)) D.vertraege = v;   /* vertraege.json ist aktueller als daten.js */
   }
+  eigeneBestimmen();
   V = (D.vertraege || []).filter(v => v && !v.geloescht).map(v => ({...v, id: String(v.id), kategorie: v.kategorie || 'Sonstiges', anbieter: v.anbieter || '',
-    fremd: !EIGENE.includes(String(v.inhaber || '').trim()), ende: /^(beendet|gekündigt)/i.test(String(v.status || '')), fd: fristOf(v)}));
+    fremd: !EIGENE.includes(String(v.inhaber || '').trim()), ende: /^(beendet|gekündigt)/i.test(String(v.status || '')), fd: fristOf(v), bd: parseDate(v.beginn),
+    kosten: v.kosten === '' || v.kosten == null || isNaN(Number(v.kosten)) ? null : Number(v.kosten)}));
   LOGOS = {};
   await Promise.all((D.logos || []).map(async l => { if(l.datei) LOGOS[l.muster.toLowerCase()] = {...l, url: await SRC.logo(l.datei)}; }));
   gesehenStart();
@@ -285,6 +382,57 @@ async function ladeDaten(){
 function fristOf(v){
   const bis = s => { const m = String(s || '').match(/bis\s+(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2]-1, +m[1]) : null; };
   return bis(v.naechsterTermin) || bis(v.status) || parseDate(v.naechsterTermin);
+}
+/* --- Kündbarkeit (berechnet wie im Cockpit, nur Anzeige): § 309 Nr. 9 BGB, Verträge ab 01.03.2022, ohne Versicherungen --- */
+const RECHT = 'Keine Rechtsberatung – Fristen im Vertrag prüfen.';
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+function addMonths(d, n){ const x = new Date(d.getFullYear(), d.getMonth() + n, 1), last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(d.getDate(), last)); return x; }
+const istVersicherung = v => /versicher/i.test(v.kategorie || '') || /versicher|police|haftpflicht|kasko|rechtsschutz|hausrat|wohngebäude|sterbegeld/i.test(v.art || '');
+const KAT_OHNE_309 = /miet|vermiet|wohnen|immobil|arbeit|beruf|finanz|leasing|familie|kinder/i;
+const ART_OHNE_309 = /miet|pacht|verein|arbeitsvertrag|kredit|darlehen|finanzierung|leasing|bauspar|girokonto|konto|depot|kreditkarte|wohngeld|kindergeld|kita/i;
+function ersteLaufzeitEnde(v){
+  const t = String(v.mindestlaufzeit || '').trim(); if(!t) return null;
+  const d = parseDate(t); if(d) return {d};
+  if(/monatlich|^keine|ohne/i.test(t)) return {monatlich: true};
+  if(!v.bd) return null;
+  let m = t.match(/(\d+)\s*monat/i); if(m) return {d: addDays(addMonths(v.bd, +m[1]), -1)};
+  m = t.match(/(\d+)\s*jahr/i); if(m) return {d: addDays(addMonths(v.bd, 12 * m[1]), -1)};
+  return null;
+}
+function kuendbarkeit(v){
+  if(v.ende) return null;
+  if(istVersicherung(v)) return {typ: 'aus', text: 'Versicherung: § 309 Nr. 9 BGB gilt nicht. Frist laut Police.'};
+  if(KAT_OHNE_309.test(v.kategorie || '') || ART_OHNE_309.test(v.art || '')) return {typ: 'aus', text: 'Vertragsart fällt nicht unter § 309 Nr. 9 BGB (z. B. Miete, Arbeit, Kredit, Leasing, Verein).'};
+  if(!String(v.art || '').trim()) return {typ: 'pruefen', text: 'Vertragsart fehlt – Kündbarkeit prüfen.'};
+  if(!v.bd) return {typ: 'pruefen', text: 'Abschlussdatum (Beginn) fehlt – Kündbarkeit prüfen.'};
+  if(v.bd < new Date(2022, 2, 1)) return {typ: 'alt', text: `Altvertrag (Beginn ${fmt(v.bd)}, vor 01.03.2022): Frist laut Vertrag.`};
+  if(v.bd < new Date(2022, 4, 1)) return {typ: 'pruefen', text: `Beginn ${fmt(v.bd)} kurz nach dem Stichtag 01.03.2022 – Abschlussdatum prüfen (Altvertrag möglich).`};
+  const e = ersteLaufzeitEnde(v), frueh = 'Ende frühestens ' + fmt(addMonths(today, 1));
+  if(e && e.monatlich) return {typ: 'monatlich', kurz: frueh, text: 'Monatlich kündbar (laut Angabe keine Mindestlaufzeit).'};
+  if(!e) return {typ: 'pruefen', kurz: 'Laufzeit fehlt', text: 'Erste Laufzeit unbekannt („Mindestlaufzeit“ fehlt oder ist nicht lesbar) – Kündbarkeit prüfen.'};
+  if(e.d < today) return {typ: 'monatlich', ende: e.d, kurz: frueh, text: `Monatlich kündbar: erste Laufzeit endete am ${fmt(e.d)}, seitdem höchstens 1 Monat Frist (§ 309 Nr. 9 BGB). Frühestes Ende bei Kündigung heute: ${fmt(addMonths(today, 1))}.`};
+  return {typ: 'spaeter', ende: e.d, kurz: `Bis ${fmt(e.d)} gebunden, danach monatlich`, text: `Erste Laufzeit bis ${fmt(e.d)}. Verlängert er sich danach, ist er monatlich kündbar (§ 309 Nr. 9 BGB).`};
+}
+/* Eine kurze Zeile für die Anzeige (Langtext nur bei Bedarf) */
+const kbKurz = k => k.kurz || (k.typ === 'aus' ? (/Versicherung/.test(k.text) ? 'Frist laut Police' : 'Frist laut Vertrag') : k.typ === 'alt' ? 'Altvertrag · Frist laut Vertrag' : /Beginn/.test(k.text) ? 'Beginn fehlt oder prüfen' : 'Angaben fehlen');
+function kbTag(k){
+  if(!k) return '';
+  return k.typ === 'monatlich' ? '<span class="tag t-ok">monatlich kündbar</span>' : k.typ === 'pruefen' ? '<span class="tag t-warn">Kündbarkeit prüfen</span>' : k.typ === 'spaeter' ? '<span class="tag">noch in erster Laufzeit</span>' : '<span class="tag">Frist laut Vertrag</span>';
+}
+/* --- Nächste 90 Tage: Kündigungsfristen, Verlängerungen, berechnetes Ende der ersten Laufzeit (eigene + Fremdverträge getrennt) --- */
+const fristKey = v => { const d = v.fd; return d ? `frist:${v.id}:${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` : ''; };
+const isDone = k => erledigt.some(x => x.id === k && x.done);
+function zeitleiste90(){
+  const bis = addDays(today, 90), ev = [], drin = d => d && d >= today && d <= bis;
+  V.filter(v => !v.ende).forEach(v => {
+    const mitBis = /bis\s+\d/.test(v.naechsterTermin || '') || /bis\s+\d/.test(v.status || '');
+    const k = kuendbarkeit(v), mon = k && k.typ === 'monatlich';
+    if(drin(v.fd) && !isDone(fristKey(v))) ev.push({d: v.fd, typ: mitBis ? 'frist' : 'verl', v, text: mitBis ? 'Kündigungsfrist' : 'Termin: ' + (v.naechsterTermin || ''), mon});
+    const vd = parseDate(v.naechsterTermin);
+    if(mitBis && drin(vd) && (!v.fd || vd.getTime() !== v.fd.getTime())) ev.push({d: vd, typ: 'verl', v, text: 'Verlängerung bzw. Vertragsende', mon});
+    if(k && k.typ === 'spaeter' && drin(k.ende) && !ev.some(e => e.v === v && e.d.getTime() === k.ende.getTime())) ev.push({d: k.ende, typ: 'verl', v, text: 'Erste Laufzeit endet – danach monatlich kündbar (berechnet)'});
+  });
+  return ev.sort((a,b) => a.d - b.d);
 }
 /* Schreiben: Datei lesen, nach id zusammenführen, nur bei Änderung schreiben (wie das Cockpit) */
 async function speichern(){
@@ -337,7 +485,22 @@ function initialen(name){
   if(!w.length) return '?';
   return (w.length > 1 && !/^(gmbh|ag|se|ev|kg|co)$/i.test(w[1]) ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase();
 }
-function farbe(s){ let h = 0; for(const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 45% 45%)`; }
+function farbe(s){ let h = 0; for(const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `linear-gradient(165deg, hsl(${h} 58% 58%), hsl(${(h + 18) % 360} 52% 38%))`; }
+/* Symbole als kleine SVG-Strichzeichnungen (24er Raster) */
+const ICO = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  spark: '<path d="M12 2.5c.5 4.6 2.4 6.9 7.5 7.5-5.1.6-7 2.9-7.5 7.5-.5-4.6-2.4-6.9-7.5-7.5 5.1-.6 7-2.9 7.5-7.5z"/><path d="M19 15.5c.2 1.8 1 2.7 3 3-2 .3-2.8 1.2-3 3-.2-1.8-1-2.7-3-3 2-.3 2.8-1.2 3-3z"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  photo: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m21 15.5-5-5L6.5 20"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M16.5 6.5l3 3M14 9l2 2"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  x: '<path d="M7 7l10 10M17 7 7 17"/>'
+};
+const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
 const KAT_ICON = [['Miet','🏠'],['Vermiet','🏢'],['Wohnen','🏠'],['Finanz','💶'],['Arbeit','💼'],['Familie','👪'],['Versicher','🛡️'],['Energie','⚡'],['Telekom','📱'],['Fahrzeug','🚗']];
 function iconInner(v){
   const a = anbieterInfo(v.anbieter), url = a && a.url;
@@ -361,7 +524,9 @@ function standardOrdner(v){
 }
 function standardLayout(){
   const items = [], f = {};
-  const order = ['Halle', 'Fronertsweg 31'];
+  /* Ordner zu Objekten (Immobilien) zuerst, größte zuerst – ohne feste Namen im Code */
+  const objekte = {}; V.forEach(v => { if(v.objekt && !v.fremd && !v.ende){ const n = kurzObjekt(v.objekt); objekte[n] = (objekte[n] || 0) + 1; } });
+  const order = Object.keys(objekte).sort((a,b) => objekte[b] - objekte[a]);
   V.slice().sort((a,b) => a.anbieter.localeCompare(b.anbieter, 'de')).forEach(v => {
     const n = standardOrdner(v);
     if(!f[n]){ f[n] = {t: 'f', id: 'f' + Math.random().toString(36).slice(2, 8), name: n, ids: []}; items.push(f[n]); }
@@ -418,11 +583,13 @@ function render(){
   $('#bEdit').textContent = EDIT ? 'Fertig' : 'Bearbeiten'; $('#bEdit').classList.toggle('on', EDIT);
   $('#grid').innerHTML = LAYOUT.items.map(appHtml).join('');
   const du = duJobs().length, termine = termineListe().filter(t => t.n <= 14).length, claude = jobs.filter(j => !j.done && !(j.rueckfrage && !j.antwort)).length;
+  const heute = new Date(), kal = `<div class="calic"><b>${heute.toLocaleDateString('de-DE', {weekday: 'short'})}</b><span>${heute.getDate()}</span></div>`;
   $('#dock').innerHTML = [
-    ['du', '✅', 'Für dich', du], ['termine', '📅', 'Termine', termine], ['claude', '✦', 'Claude', claude], ['suche', '🔍', 'Suche', 0]
-  ].map(([k, i, l, n]) => `<div class="app" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${k === 'du' ? ' du' : ''}">${n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
+    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['claude', ico('spark'), 'Claude', claude], ['suche', ico('search'), 'Suche', 0]
+  ].map(([k, i, l, n]) => `<div class="app d-${k}" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${k === 'du' ? ' du' : ''}">${n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
+  if(!render.intro && LAYOUT.items.length){ render.intro = true; const g = $('#grid'); [...g.children].forEach((el, i) => el.style.animationDelay = Math.min(i, 24) * 22 + 'ms'); g.classList.add('intro'); setTimeout(() => g.classList.remove('intro'), 1400); }
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
-  $('#hSub').textContent = `${V.filter(v => !v.fremd && !v.ende).length} aktive Verträge · ${neu ? neu + ' neue Meldungen · ' : ''}Stand ${D.stand || '–'}${MODE === 'vorschau' ? ' · Vorschau (PC)' : ''}`;
+  $('#hSub').textContent = `${V.filter(v => !v.fremd && !v.ende).length} aktive Verträge · ${neu ? neu + ' neue Meldungen · ' : ''}Stand ${D.stand || '–'}${MODE === 'vorschau' ? (BEISPIEL ? ' · Testmodus (Beispieldaten)' : ' · Vorschau (PC)') : ''}`;
   if(OPENF) renderFolder();
 }
 function renderFolder(){
@@ -434,21 +601,44 @@ function renderFolder(){
   $('#fol').classList.add('on');
   const inp = $('#folInput'); if(inp) inp.onchange = () => { f.name = inp.value.trim() || f.name; speichereLayout(); render(); };
 }
-function openFolder(id){ OPENF = id; renderFolder(); }
+function openFolder(id){
+  /* Ordner zoomt aus seinem Symbol auf */
+  const el = [...document.querySelectorAll('#grid [data-f]')].find(x => x.dataset.f === id), p = $('#fol .panel');
+  if(el){ const r = el.getBoundingClientRect(); p.style.transformOrigin = `${r.left + r.width / 2 - p.offsetLeft}px ${r.top + r.height / 2 - p.offsetTop}px`; }
+  OPENF = id; renderFolder();
+}
 function closeFolder(){ OPENF = null; $('#fol').classList.remove('on'); }
 
 /* --- Sheet (Detailseite und Listen) --- */
-function openSheet(head, body){ $('#sHead').innerHTML = head + '<button class="x" id="sClose">Fertig</button>'; $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0; $('#sheet').classList.add('on'); $('#sClose').onclick = closeSheet; }
-function closeSheet(){ $('#sheet').classList.remove('on'); render(); }
+function openSheet(head, body){
+  const offen = $('#sheet').classList.contains('on');
+  $('#sHead').innerHTML = head + '<button class="x" id="sClose">Fertig</button>'; $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
+  if(offen) for(const el of [$('#sHead'), $('#sBody')]){ el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }   /* Inhalt wechselt: sanft einblenden */
+  $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); $('#sClose').onclick = closeSheet;
+}
+function closeSheet(){ $('#sheet').classList.remove('on'); document.body.classList.remove('sheet-on'); render(); }
+/* Fenster am Kopf nach unten ziehen = schließen (wie in iOS) */
+(() => {
+  const sh = $('#sheet'), s = sh.querySelector('.s'); let y0 = null, dy = 0, t0 = 0;
+  s.addEventListener('touchstart', e => {
+    if(innerWidth >= 700 || !e.target.closest('.grab, #sHead') || e.target.closest('button, a, input')) return;
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); sh.classList.add('drag');
+  }, {passive: true});
+  addEventListener('touchmove', e => { if(y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); s.style.transform = `translateY(${dy}px)`; }, {passive: true});
+  addEventListener('touchend', () => {
+    if(y0 === null) return; y0 = null; sh.classList.remove('drag'); s.style.transform = '';
+    if(dy > 120 || (dy > 40 && dy / (Date.now() - t0) > .5)) closeSheet();
+  });
+})();
 function aktionenHtml(j){
   const a = Array.isArray(j.aktionen) ? j.aktionen : [];
   const btn = a.map((x, i) => {
-    if(x.typ === 'mail'){ const q = []; if(x.cc) q.push('cc=' + encodeURIComponent(x.cc)); if(x.betreff) q.push('subject=' + encodeURIComponent(x.betreff)); if(x.text) q.push('body=' + encodeURIComponent(x.text)); return `<a href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}">✉️ ${esc(x.titel || 'Mail')}</a>`; }
-    if(x.typ === 'datei' && x.pfad) return `<button class="sec2" data-open="${esc(x.pfad)}">📄 ${esc(x.titel || 'Datei')}</button>`;
-    if((x.typ === 'portal' || x.typ === 'link') && safeUrl(x.url)) return `<a class="sec2" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${x.typ === 'portal' ? '🔑' : '🔗'} ${esc(x.titel || 'Link')}</a>`;
+    if(x.typ === 'mail'){ const q = []; if(x.cc) q.push('cc=' + encodeURIComponent(x.cc)); if(x.betreff) q.push('subject=' + encodeURIComponent(x.betreff)); if(x.text) q.push('body=' + encodeURIComponent(x.text)); return `<a href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}">${ico('mail')} ${esc(x.titel || 'Mail')}</a>`; }
+    if(x.typ === 'datei' && x.pfad) return `<button class="sec2" data-open="${esc(x.pfad)}">${ico('doc')} ${esc(x.titel || 'Datei')}</button>`;
+    if((x.typ === 'portal' || x.typ === 'link') && safeUrl(x.url)) return `<a class="sec2" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${ico(x.typ === 'portal' ? 'key' : 'link')} ${esc(x.titel || 'Link')}</a>`;
     return '';
   }).join('');
-  const hin = a.filter(x => x.typ === 'hinweis').map(x => `<div class="hinweis">💡 ${esc(x.text)}</div>`).join('');
+  const hin = a.filter(x => x.typ === 'hinweis').map(x => `<div class="hinweis">${ico('bulb')}${esc(x.text)}</div>`).join('');
   return (btn ? `<div class="akt">${btn}</div>` : '') + hin;
 }
 function jobHtml(j, mitVertrag){
@@ -475,26 +665,130 @@ function openVertrag(id){
   const rem = reminders.filter(r => String(r.ref) === v.id && !r.done);
   const files = (D.dateien || []).filter(f => v.ordner && f.p.startsWith(String(v.ordner).replace(/\/$/, '') + '/')).sort((a,b) => String(b.d).localeCompare(String(a.d)));
   const a = anbieterInfo(v.anbieter), web = a && (safeUrl(a.login) || (a.domain ? 'https://www.' + a.domain + '/' : ''));
+  const kb = kuendbarkeit(v), kLink = /^https:\/\/[^\s"'<>]+$/i.test(String(v.kuendigungsLink || '').trim()) ? String(v.kuendigungsLink).trim() : '';
   let b = '';
   if(du.length) b += `<div class="sec"><h3>Für dich zu tun</h3><div class="card">${du.map(j => jobHtml(j)).join('')}</div></div>`;
   b += `<div class="sec"><h3>Vertrag</h3><div class="card">${facts.map(([k, x]) => `<div class="row kv"><span>${k}</span><span>${esc(x)}</span></div>`).join('')}${v.notiz ? `<div class="row">${esc(v.notiz)}</div>` : ''}${web ? `<div class="row"><a href="${esc(web)}" target="_blank" rel="noopener noreferrer">${a.login ? 'Zum Login' : 'Webseite'} ${esc(a.domain || '')} ↗</a></div>` : ''}</div></div>`;
+  if(kb || kLink) b += `<div class="sec"><h3>Kündigung</h3><div class="card"><div class="row">${kb ? `${kbTag(kb)} <span>${esc(kbKurz(kb))}</span>` : ''}${kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : ''}${kb ? `<details class="mehr"><summary>Details</summary>${esc(kb.text)}</details>` : ''}</div></div><div class="recht">⚖ Keine Rechtsberatung</div></div>`;
   if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row">${terminTag(parseDate(r.datum))} ${esc(r.text)}</div>`).join('')}</div></div>`;
   if(verlauf.length) b += `<div class="sec"><h3>Verlauf</h3><div class="card">${verlauf.map(e => `<div class="row">${neuKeys.has(evKey(v, e)) ? '<span class="neu">neu</span>' : ''}<span class="m">${fmt(parseDate(e.datum))}</span><div>${esc(e.text)}</div></div>`).join('')}</div></div>`;
   if(rest.length) b += `<div class="sec"><h3>Aufträge an Claude</h3><div class="card">${rest.map(j => jobHtml(j)).join('')}</div></div>`;
   b += `<div class="sec"><h3>Claude fragen</h3><textarea id="qText" placeholder="z. B. Lohnt sich ein Wechsel? Was ist im Schadenfall versichert?"></textarea><button class="btn" id="qSend">Als Auftrag senden</button></div>`;
-  b += `<div class="sec"><h3>Dokumente (${files.length})</h3><div class="card files">${files.slice(0, 200).map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.d)}</span></a>`).join('') || '<div class="row m">Keine Dateien</div>'}</div></div>`;
+  b += `<div class="sec"><h3 class="h3row">Dokumente (${files.length}) <button class="scmini" id="vScan">${ico('camera')} Scannen</button></h3><div class="card files">${files.slice(0, 200).map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.d)}</span></a>`).join('') || '<div class="row m">Keine Dateien</div>'}</div></div>`;
   openSheet(`<div class="ic">${iconInner(v)}</div><div><h2>${esc(/[A-Za-z0-9]/.test(v.anbieter) ? v.anbieter : kurzName(v))}</h2><div class="k">${esc(v.kategorie)}${v.fd ? ' · ' + terminTag(v.fd) : ''}</div></div>`, b);
-  $('#qSend').onclick = async () => {
-    const q = $('#qText').value.trim(); if(!q) return;
+  $('#qSend').onclick = async e => {
+    const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true;   /* kein Doppeltipp */
     jobs.push({id: Date.now(), titel: 'Frage: ' + v.anbieter, text: `Frage zu meinem Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}:\n${q}\n\nKontext:\nStatus: ${v.status || '–'}\nUnterlagen: ${v.ordner || '–'}`, am: new Date().toLocaleDateString('de-DE'), done: false, vertragId: v.id, quelle: 'App', ts: Date.now()});
     await speichern(); toast(MODE === 'vorschau' ? 'Vorschau: Auftrag nur hier gespeichert.' : 'Gesendet. Claude erledigt ihn beim nächsten Lauf.'); openVertrag(v.id);
   };
+  $('#vScan').onclick = () => openScan(v);
   alsGesehen(v);
+}
+
+/* --- Scannen: Fotos (oder PDFs) aufnehmen, als ein PDF nach 00_Eingang hochladen, Auftrag anlegen.
+   Wie im Pultbuch: Kamera über <input capture>, Bilder auf max. 1800 px verkleinern. --- */
+let SCAN = null;
+async function scanVerkleinern(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('Bild nicht lesbar')); img.src = url; });
+    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.75));
+    if(!blob) throw new Error('Bild nicht lesbar');
+    return {blob, w: cv.width, h: cv.height, url: URL.createObjectURL(blob)};
+  }finally{ URL.revokeObjectURL(url); }
+}
+/* Minimales PDF: je Foto eine Seite (JPEG direkt eingebettet) */
+async function pdfAusFotos(seiten){
+  const enc = new TextEncoder(), teile = [], offs = []; let len = 0;
+  const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; teile.push(b); len += b.length; };
+  const obj = (n, f) => { offs[n] = len; add(`${n} 0 obj\n`); f(); add('\nendobj\n'); };
+  add('%PDF-1.4\n%âã\n');
+  const n = seiten.length, total = 3 + n * 3;
+  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => add(`<< /Type /Pages /Kids [${seiten.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${n} >>`));
+  for(let i = 0; i < n; i++){
+    const s = seiten[i], p = 3 + i * 3, W = 595, H = Math.round(595 * s.h / s.w), bytes = new Uint8Array(await s.blob.arrayBuffer());
+    const c = `q ${W} 0 0 ${H} 0 0 cm /Im${i} Do Q`;
+    obj(p, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im${i} ${p + 1} 0 R >> >> /Contents ${p + 2} 0 R >>`));
+    obj(p + 1, () => { add(`<< /Type /XObject /Subtype /Image /Width ${s.w} /Height ${s.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`); add(bytes); add('\nendstream'); });
+    obj(p + 2, () => add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`));
+  }
+  const xref = len; let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for(let i = 1; i < total; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  add(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(teile, {type: 'application/pdf'});
+}
+/* Hochladen nach OneDrive; große Dateien in Teilen (Upload-Sitzung), gleicher Name → OneDrive benennt um */
+async function hochladen(pfad, blob){
+  const u = itemUrl(pfad);
+  if(blob.size < 3.5e6){ await graph(u + '/content?@microsoft.graph.conflictBehavior=rename', {method: 'PUT', headers: {'Content-Type': blob.type || 'application/octet-stream'}, body: blob}); return; }
+  const s = await (await graph(u + '/createUploadSession', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({item: {'@microsoft.graph.conflictBehavior': 'rename'}})})).json();
+  const CH = 3276800;
+  for(let i = 0; i < blob.size; i += CH){
+    const t = blob.slice(i, i + CH);
+    const r = await fetch(s.uploadUrl, {method: 'PUT', headers: {'Content-Range': `bytes ${i}-${i + t.size - 1}/${blob.size}`}, body: t});
+    if(!r.ok) throw new Error('Upload ' + r.status);
+  }
+}
+function openScan(v){ if(SCAN) SCAN.seiten.forEach(s => URL.revokeObjectURL(s.url)); SCAN = {v: v || null, seiten: [], pdfs: [], note: ''}; renderScan(); }
+function renderScan(){
+  const s = SCAN, v = s.v, n = s.seiten.length + s.pdfs.length;
+  const kacheln = s.seiten.map((p, i) => `<div class="scpg"><img src="${p.url}" alt="Seite ${i + 1}"><button class="scx" data-scx="${i}" aria-label="Seite ${i + 1} entfernen">✕</button><span>${i + 1}</span></div>`).join('')
+    + s.pdfs.map((f, i) => `<div class="scpg pdf"><b>PDF</b><button class="scx" data-scxp="${i}" aria-label="PDF entfernen">✕</button><span>${esc(f.name)}</span></div>`).join('');
+  openSheet(`<div><h2>Scannen</h2><div class="k">${v ? esc(kurzName(v)) : 'Neues Dokument'}</div></div>`,
+    `<div class="scbtns"><label class="scbig"><span class="rund">${ico('camera')}</span><span>${s.seiten.length ? 'Nächste Seite' : 'Foto'}</span><input type="file" accept="image/*" capture="environment" id="scCam" hidden></label><label class="scbig"><span class="rund b">${ico('photo')}</span><span>Auswählen</span><input type="file" accept="image/*,application/pdf" multiple id="scPick" hidden></label></div>
+    ${n ? `<div class="scgrid">${kacheln}</div>` : '<div class="schint">Seiten nacheinander fotografieren – daraus wird ein PDF.</div>'}
+    <div class="sec"><textarea id="scNote" placeholder="${v ? 'Notiz für Claude (optional)' : 'Was ist das? z. B. neuer Handyvertrag (optional)'}">${esc(s.note)}</textarea></div>
+    <button class="btn" id="scSend" style="width:100%"${n ? '' : ' disabled'}>In den Eingang legen${n ? ` (${n})` : ''}</button>
+    ${MODE === 'onedrive' ? '<div class="schint"><a href="#" id="scOd">Lieber mit der OneDrive-App scannen ↗</a></div>' : ''}`);
+  const neu = async files => {
+    files = [...files]; if(!files.length) return;
+    toast('Wird vorbereitet …');
+    for(const f of files){
+      try{ if(f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) s.pdfs.push(f); else s.seiten.push(await scanVerkleinern(f)); }
+      catch(e){ toast(`${f.name || 'Bild'}: ${e.message}`); }
+    }
+    if(SCAN === s) renderScan();
+  };
+  $('#scCam').onchange = e => neu(e.target.files);
+  $('#scPick').onchange = e => neu(e.target.files);
+  $('#scNote').oninput = e => { s.note = e.target.value; };
+  $('#sBody').querySelectorAll('[data-scx]').forEach(b => b.onclick = () => { const [x] = s.seiten.splice(+b.dataset.scx, 1); URL.revokeObjectURL(x.url); renderScan(); });
+  $('#sBody').querySelectorAll('[data-scxp]').forEach(b => b.onclick = () => { s.pdfs.splice(+b.dataset.scxp, 1); renderScan(); });
+  if($('#scOd')) $('#scOd').onclick = e => { e.preventDefault(); toast('In OneDrive: ⊕ → Scannen, in „00_Eingang“ speichern'); SRC.open('00_Eingang'); };
+  $('#scSend').onclick = async e => {
+    const btn = e.currentTarget; if(btn.disabled) return; btn.disabled = true; btn.textContent = 'Wird hochgeladen …';
+    try{
+      const jetzt = new Date(), p2 = x => String(x).padStart(2, '0');
+      const tag = `${jetzt.getFullYear()}-${p2(jetzt.getMonth() + 1)}-${p2(jetzt.getDate())}`, hm = p2(jetzt.getHours()) + p2(jetzt.getMinutes());
+      const name = (v ? kurzName(v) : 'Dokument').replace(/[^\wÄÖÜäöüß-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'Dokument';
+      const dateien = [];
+      if(s.seiten.length) dateien.push({n: `${tag}_Scan_${name}_${hm}.pdf`, b: await pdfAusFotos(s.seiten)});
+      s.pdfs.forEach((f, i) => dateien.push({n: `${tag}_Scan_${name}_${hm}${dateien.length || i ? '_' + (dateien.length + 1) : ''}.pdf`, b: f}));
+      if(MODE === 'onedrive') for(const d of dateien) await hochladen('00_Eingang/' + d.n, d.b);
+      const note = s.note.trim();
+      jobs.push({id: Date.now(), titel: 'Scan: ' + (v ? v.anbieter : (note.slice(0, 50) || 'neues Dokument')),
+        text: `Eingang verarbeiten: in der App gescannt – ${dateien.map(d => d.n).join(', ')} (00_Eingang).${v ? ` Gehört zum Vertrag ${v.anbieter} – ${v.art}.` : ''}${note ? '\nNotiz: ' + note : ''}`,
+        am: jetzt.toLocaleDateString('de-DE'), done: false, ...(v ? {vertragId: v.id} : {}), quelle: 'App', ts: Date.now()});
+      await speichern();
+      s.seiten.forEach(x => URL.revokeObjectURL(x.url)); SCAN = null;
+      toast(MODE === 'onedrive' ? `Im Eingang abgelegt (${dateien.length} PDF). Claude ordnet es ein.` : 'Vorschau: nichts hochgeladen, Auftrag nur hier gespeichert.');
+      if(v) openVertrag(v.id); else closeSheet();
+    }catch(err){
+      if(err.message === 'login'){ toast('Bitte neu anmelden.'); }
+      else toast('Nicht hochgeladen: ' + err.message);
+      btn.disabled = false; btn.textContent = 'Erneut versuchen';
+    }
+  };
 }
 function terminTag(d){ if(!d) return ''; const n = days(d); const c = n < 0 ? '' : n <= 14 ? 't-bad' : n <= 60 ? 't-warn' : ''; return `<span class="tag ${c}">${fmt(d)} · ${n < 0 ? 'vorbei' : n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen'}</span>`; }
 function termineListe(){
   const out = [];
-  V.filter(v => v.fd && !v.fremd).forEach(v => out.push({d: v.fd, n: days(v.fd), text: `${kurzName(v)}: ${v.naechsterTermin || v.status}`, v}));
+  V.filter(v => v.fd && !v.fremd).forEach(v => out.push({d: v.fd, n: days(v.fd), text: `${kurzName(v)}: ${v.naechsterTermin || v.status}`, v, frist: true}));
   reminders.filter(r => !r.done && parseDate(r.datum)).forEach(r => { const d = parseDate(r.datum); out.push({d, n: days(d), text: r.text, v: vById(String(r.ref))}); });
   (D.offen || []).filter(o => o.frist).forEach(o => { const d = parseDate(o.frist); if(d) out.push({d, n: days(d), text: o.titel}); });
   return out.filter(t => t.n >= -7).sort((a,b) => a.d - b.d);
@@ -504,8 +798,19 @@ function openDock(k){
     const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
     openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', l.length ? `<div class="sec"><div class="card">${l.map(j => jobHtml(j, true)).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>');
   } else if(k === 'termine'){
-    const l = termineListe().filter(t => t.n <= 60);
-    openSheet('<div><h2>Termine</h2><div class="k">Fristen und Erinnerungen der nächsten 60 Tage</div></div>', `<div class="sec"><div class="card">${l.map(t => `<div class="row"${t.v ? ` data-v="${esc(t.v.id)}"` : ''}>${terminTag(t.d)}<div>${esc(t.text)}</div></div>`).join('') || '<div class="row m">Keine Termine</div>'}</div></div>`);
+    /* Vertragsfristen stehen schon in „Nächste 90 Tage“ – unten nur Erinnerungen und Vorgänge */
+    const l = termineListe().filter(t => t.n <= 60 && !t.frist);
+    /* Nächste 90 Tage: Kacheln mit Kostensumme (eigene Verträge; Fremdverträge getrennt) */
+    const ev = zeitleiste90(), summe = vs => vs.filter(v => v.kosten != null).reduce((s, v) => s + v.kosten, 0);
+    const alle = [...new Set(ev.map(e => e.v))];
+    let eigene = alle.filter(v => !v.fremd), fremde = alle.filter(v => v.fremd); if(!eigene.length){ eigene = fremde; fremde = []; }
+    const kachel = (von, bisT, titel, cls) => { const kv = [...new Set(ev.filter(e => { const n = days(e.d); return n >= von && n <= bisT; }).map(e => e.v))], own = kv.filter(v => !v.fremd).length ? kv.filter(v => !v.fremd) : kv;
+      return `<div class="tile ${kv.length ? cls : ''}"><div class="m">${titel}</div><div class="n">${kv.length}</div><div class="m">${kv.length ? eur(summe(own)) + ' / Monat' : 'nichts fällig'}</div></div>`; };
+    const z90 = `<div class="sec"><h3>Nächste 90 Tage · bis ${fmt(addDays(today, 90))}</h3><div class="tiles">${kachel(0, 14, '0–14 Tage', 't-bad')}${kachel(15, 30, '15–30 Tage', 't-warn')}${kachel(31, 90, '31–90 Tage', '')}</div>
+      <div class="sum">${alle.length ? `Zusammen <b>${eur(summe(eigene))}</b> pro Monat${fremde.length ? ` <span class="m">· + ${eur(summe(fremde))} fremd</span>` : ''}` : 'Nichts fällig ✓'}</div>
+      ${ev.length ? `<div class="card" style="margin-top:8px">${ev.map(e => { const n = days(e.d), c = n <= 14 ? 't-bad' : n <= 30 ? 't-warn' : '';
+        return `<div class="row r90" data-v="${esc(e.v.id)}"><div class="ic">${iconInner(e.v)}</div><div class="t"><b>${esc(kurzName(e.v))}</b><span class="m">${e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : 'Verlängerung'}${e.mon ? ' · monatlich kündbar' : ''}${e.v.fremd ? ' · fremd' : ''}</span></div><div style="text-align:right"><span class="tag ${c}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : fmt(e.d).slice(0, 6)}</span>${e.v.kosten != null ? `<div class="p">${eur(e.v.kosten)}</div>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
+    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => `<div class="row"${t.v ? ` data-v="${esc(t.v.id)}"` : ''}>${terminTag(t.d)}<div>${esc(t.text)}</div></div>`).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
   } else if(k === 'claude'){
     const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
     const zuletzt = jobs.filter(j => j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).slice(0, 15);
@@ -513,7 +818,7 @@ function openDock(k){
       `<div class="sec"><h3>Neuer Auftrag</h3><textarea id="qText" placeholder="z. B. Fristencheck, Alternativen für die Kfz-Versicherung …"></textarea><button class="btn" id="qSend">Senden</button></div>` +
       `<div class="sec"><h3>Offen (${offen.length})</h3><div class="card">${offen.map(j => jobHtml(j, true)).join('') || '<div class="row m">Keine</div>'}</div></div>` +
       `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
-    $('#qSend').onclick = async () => { const q = $('#qText').value.trim(); if(!q) return; jobs.push({id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}); await speichern(); toast('Gesendet.'); openDock('claude'); };
+    $('#qSend').onclick = async e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; jobs.push({id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}); await speichern(); toast('Gesendet.'); openDock('claude'); };
   } else if(k === 'suche'){
     openSheet('<div><h2>Suche</h2></div>', `<input class="txt search" id="sq" placeholder="Anbieter, Nummer, Dokument …" autocomplete="off"><div id="sres"></div>`);
     const run = () => {
@@ -622,6 +927,9 @@ document.addEventListener('contextmenu', e => { if(e.target.closest('.app')) e.p
 $('#bEdit').onclick = () => { EDIT = !EDIT; render(); };
 $('#bNewFolder').onclick = async () => { const nf = {t: 'f', id: 'f' + Date.now().toString(36), name: 'Neuer Ordner', ids: []}; LAYOUT.items.unshift(nf); await speichereLayout(); render(); openFolder(nf.id); };
 $('#bReload').onclick = () => start(true);
+$('#bScan').onclick = () => openScan();
+$('#bLogout').hidden = MODE !== 'onedrive';
+$('#bLogout').onclick = () => { if(confirm('Abmelden? Die App vergisst die Anmeldung auf diesem Gerät.')) AUTH.logout(); };
 
 /* =====================================================================
    Start
@@ -640,7 +948,7 @@ async function start(neu){
     await ladeDaten(); await ladeLayout(); render();
     if(neu) toast('Aktualisiert');
   }catch(e){
-    if(e.message === 'login'){ localStorage.removeItem('vapp.tok'); $('#login').classList.add('on'); $('#bLogin').onclick = () => AUTH.login('select_account'); return; }
+    if(e.message === 'login'){ await AUTH.vergessen(); $('#login').classList.add('on'); $('#bLogin').onclick = () => AUTH.login('select_account'); return; }
     $('#hSub').textContent = 'Fehler: ' + e.message; toast(e.message);
   }
 }
