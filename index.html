@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Verträge">
 <meta name="theme-color" content="#1d2b44">
 <meta name="referrer" content="no-referrer">
-<link rel="manifest" href="manifest.webmanifest">
+<!-- Sicherheit (Red-Team 09.12.2026, Muster K3): nur eigene Skripte, keine fremden Quellen für Code, Formulare oder Einbettungen.
+     connect-src erlaubt https:, weil Graph Downloads/Uploads auf wechselnde Microsoft-Hosts umleitet. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Verträge</title>
 <script src="config.js"></script>
@@ -26,8 +27,11 @@
 /* Symbole (eigene Strichzeichnungen, Farbe = Textfarbe) */
 .i{ width:1.15em; height:1.15em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:-.2em; flex:0 0 auto; }
 /* Bewegung: Startbildschirm tritt zurück, Antippen federt */
-#home{ transition:transform .5s var(--spring), filter .5s ease; transform-origin:50% 0; }
+#home, #dock{ transition:transform .5s var(--spring), filter .5s ease; }
+#home{ transform-origin:50% var(--scrollY, 0px); }
 body.sheet-on #home{ transform:scale(.94); filter:brightness(.7) saturate(.9); }
+body.sheet-on #dock{ filter:brightness(.7) saturate(.9); }
+body.sheet-on, body.fol-on{ overflow:hidden; }
 .app .ic{ transition:transform .35s var(--spring); }
 .app:active .ic{ transform:scale(.88); transition-duration:.12s; }
 .pillbtn{ transition:transform .3s var(--spring), background .2s; }
@@ -42,15 +46,17 @@ body.sheet-on #home{ transform:scale(.94); filter:brightness(.7) saturate(.9); }
 @media (min-width:700px){ :root{ --icon:72px; } }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 [hidden]{ display:none !important; }
-html,body{ margin:0; height:100%; }
-body{ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; color:#fff; overflow:hidden;
-  background:radial-gradient(120% 80% at 10% 0%, var(--bg3) 0%, transparent 60%), radial-gradient(90% 45% at 100% 62%, rgba(47,111,122,.85) 0%, transparent 70%), linear-gradient(180deg,var(--bg1),var(--bg2));
+html,body{ margin:0; }
+body{ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; color:#fff; min-height:100vh; min-height:100lvh;
+  background-color:var(--bg2);
+  background-image:radial-gradient(120% 80% at 10% 0%, var(--bg3) 0%, transparent 60%), radial-gradient(90% 45% at 100% 62%, rgba(47,111,122,.85) 0%, transparent 70%), linear-gradient(180deg,var(--bg1),var(--bg2));
   -webkit-user-select:none; user-select:none; }
 button{ font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
 a{ color:var(--blue); }
-/* iOS-Web-App: unter dem sichtbaren Bereich kann ein Streifen bleiben, den nur die Seitenfarbe füllt -> gleiche Farbe wie der Hintergrund unten */
-html{ background:#3b4f78; }
-#home{ position:fixed; inset:0; display:flex; flex-direction:column; padding-top:calc(var(--sat) + 6px); }
+/* Wie im Pultbuch: Die ganze Seite scrollt, nichts ist auf die sichtbare Hoehe festgelegt. So laeuft der Inhalt auf dem
+   iPhone bis an den unteren Bildschirmrand. Das Dock schwebt darueber und liegt ausserhalb von #home (dessen transform wuerde es mitziehen). */
+html{ background:var(--bg2); }
+#home{ padding:calc(var(--sat) + 6px) 0 calc(var(--icon) + var(--sab) + 70px); }
 .top{ display:grid; grid-template-columns:1fr auto; align-items:center; padding:4px 20px 12px; column-gap:10px; row-gap:6px; }
 .top h1{ margin:0; font-size:clamp(26px, 8vw, 32px); white-space:nowrap; font-weight:700; letter-spacing:-.6px; line-height:1.1; text-shadow:0 1px 6px rgba(0,0,0,.2); }
 .top .sub{ grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
@@ -61,7 +67,7 @@ html{ background:#3b4f78; }
 .top .acts .pillbtn{ padding:7px 11px; }
 .pillbtn{ background:var(--glass); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); padding:7px 13px; border-radius:20px; font-size:14px; font-weight:600; }
 .pillbtn.on{ background:#fff; color:#000; }
-#grid{ flex:1; overflow-y:auto; overflow-x:hidden; padding:8px 14px 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; align-content:start; -webkit-overflow-scrolling:touch; }
+#grid{ padding:8px 14px 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; align-content:start; }
 .app{ display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; touch-action:manipulation; }
 .ic{ width:var(--icon); height:var(--icon); border-radius:calc(var(--icon) * .225); background:#fff; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.25); }
 .ic img{ width:76%; height:76%; object-fit:contain; border-radius:6px; }
@@ -86,7 +92,8 @@ html{ background:#3b4f78; }
 .ghost{ position:fixed; z-index:50; pointer-events:none; transform:translate(-50%,-50%) scale(1.12); }
 .ghost .lbl{ display:none; }
 /* Dock */
-#dock{ margin:0 10px var(--dockB, max(10px, calc(var(--sab) - 8px))); padding:10px 8px; border-radius:30px; background:var(--glass); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; justify-content:space-around; }
+#dock:empty{ display:none; }
+#dock{ position:fixed; z-index:10; left:10px; right:10px; bottom:var(--dockB, max(10px, calc(var(--sab) - 8px))); padding:10px 8px; border-radius:30px; background:var(--glass); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; justify-content:space-around; }
 #dock .app .ic{ background:linear-gradient(160deg,#fff,#e9eef7); color:#fff; }
 #dock .app .ic .i{ width:52%; height:52%; stroke-width:2.2; }
 #dock .d-du .ic{ background:linear-gradient(165deg,#5fdc7e,#1fa34a); }
@@ -98,22 +105,22 @@ html{ background:#3b4f78; }
 .calic span{ display:block; font-size:calc(var(--icon) * .44); font-weight:300; line-height:1.05; text-align:center; letter-spacing:-1px; }
 #dock .app .lbl{ font-size:11px; }
 /* Ordner offen */
-#fol{ position:fixed; inset:0; z-index:20; display:flex; visibility:hidden; opacity:0; align-items:center; justify-content:center; background:rgba(0,0,0,.25); backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); transition:opacity .3s ease, visibility 0s linear .45s; }
+#fol{ position:fixed; inset:0 0 -100px; padding-bottom:100px; z-index:20; display:flex; visibility:hidden; opacity:0; align-items:center; justify-content:center; background:rgba(0,0,0,.25); backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); transition:opacity .3s ease, visibility 0s linear .45s; }
 #fol.on{ visibility:visible; opacity:1; transition:opacity .3s ease, visibility 0s; }
 #fol .panel{ width:min(92vw,560px); padding:16px 16px 22px; transform:scale(.25); transition:transform .5s var(--spring); }
 #fol.on .panel{ transform:none; }
 #fol .fname{ font-size:28px; font-weight:700; text-align:center; margin:0 0 16px; text-shadow:0 1px 3px rgba(0,0,0,.4); }
 #fol input.fname{ width:100%; background:rgba(255,255,255,.2); border:0; border-radius:12px; color:#fff; padding:6px 10px; }
-#fol .box{ background:var(--glass); border-radius:34px; padding:22px 14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; max-height:62vh; overflow-y:auto; }
+#fol .box{ background:var(--glass); border-radius:34px; padding:22px 14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; max-height:62vh; overflow-y:auto; overscroll-behavior:contain; }
 #fol .hint{ text-align:center; font-size:12px; opacity:.85; margin-top:10px; }
 /* Sheet (Detail, Listen) */
 #sheet{ position:fixed; inset:0; z-index:30; visibility:hidden; background:rgba(0,0,0,0); transition:background .4s ease, visibility 0s linear .5s; }
 #sheet.on{ visibility:visible; background:rgba(0,0,0,.35); transition:background .4s ease, visibility 0s; }
-#sheet .s{ position:absolute; left:0; right:0; bottom:0; top:calc(var(--sat) + 14px); background:var(--sheet); color:var(--text); border-radius:16px 16px 0 0; display:flex; flex-direction:column; -webkit-user-select:text; user-select:text; transform:translateY(105%); transition:transform .5s var(--spring); box-shadow:0 -6px 30px rgba(0,0,0,.18); will-change:transform; }
+#sheet .s{ position:absolute; left:0; right:0; bottom:0; top:calc(var(--sat) + 14px); background:var(--sheet); color:var(--text); border-radius:16px 16px 0 0; display:flex; flex-direction:column; -webkit-user-select:text; user-select:text; transform:translateY(105%); transition:transform .5s var(--spring); box-shadow:0 -6px 30px rgba(0,0,0,.18), 0 100px 0 var(--sheet); will-change:transform; }
 #sheet.on .s{ transform:none; }
 #sheet.drag .s{ transition:none; }
 .grab{ position:absolute; top:6px; left:50%; width:38px; height:5px; margin-left:-19px; border-radius:3px; background:var(--muted); opacity:.35; }
-@media (min-width:700px){ #sheet .s{ left:50%; width:min(680px,92vw); top:6vh; bottom:6vh; border-radius:18px; transform:translate(-50%, 30px) scale(.96); opacity:0; transition:transform .45s var(--spring), opacity .25s ease; } #sheet.on .s{ transform:translateX(-50%); opacity:1; } .grab{ display:none; } }
+@media (min-width:700px){ #sheet .s{ left:50%; width:min(680px,92vw); top:6vh; bottom:6vh; border-radius:18px; box-shadow:0 6px 30px rgba(0,0,0,.25); transform:translate(-50%, 30px) scale(.96); opacity:0; transition:transform .45s var(--spring), opacity .25s ease; } #sheet.on .s{ transform:translateX(-50%); opacity:1; } .grab{ display:none; } }
 .swap{ animation:swap .32s var(--spring); }
 @keyframes swap{ from{ opacity:0; transform:translateX(14px) } to{ opacity:1; transform:none } }
 .shead{ display:flex; align-items:center; gap:12px; padding:18px 16px 10px; border-bottom:1px solid var(--line); }
@@ -121,7 +128,7 @@ html{ background:#3b4f78; }
 .shead h2{ margin:0; font-size:19px; }
 .shead .k{ font-size:13px; color:var(--muted); }
 .shead .x{ margin-left:auto; font-size:16px; color:var(--blue); font-weight:600; padding:6px; }
-.sbody{ overflow-y:auto; padding:6px 16px calc(var(--sab) + 30px); -webkit-overflow-scrolling:touch; }
+.sbody{ overflow-y:auto; overscroll-behavior:contain; padding:6px 16px calc(var(--sab) + 30px); -webkit-overflow-scrolling:touch; }
 .sec{ margin-top:18px; }
 .sec h3{ font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; margin:0 0 6px 4px; }
 .card{ background:var(--card); border-radius:12px; overflow:hidden; }
@@ -145,6 +152,8 @@ html{ background:#3b4f78; }
 [data-cmp]{ cursor:pointer; }
 textarea, input.txt{ width:100%; font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--text); }
 textarea{ min-height:80px; resize:vertical; }
+.kin{ width:120px; font:inherit; font-size:16px; text-align:right; border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:transparent; color:var(--text); }
+.row.kv:has(.kin){ align-items:center; }
 .btn{ background:var(--blue); color:#fff; font-weight:600; padding:10px 16px; border-radius:10px; margin-top:8px; }
 .files a{ display:block; padding:10px 14px; border-bottom:1px solid var(--line); text-decoration:none; color:var(--text); font-size:14px; word-break:break-word; }
 .files a:last-child{ border-bottom:0; }
@@ -204,11 +213,10 @@ textarea{ min-height:80px; resize:vertical; }
       <button class="pillbtn" id="bEdit">Bearbeiten</button>
     </div>
     <div class="sub" id="hSub"></div>
-    <div class="sub" id="mess" style="font-size:11px;opacity:.6"></div>
   </div>
   <div id="grid"></div>
-  <div id="dock"></div>
 </div>
+<div id="dock"></div>
 <div id="fol"><div class="panel"><div id="folName"></div><div class="box" id="folBox"></div><div class="hint" id="folHint"></div></div></div>
 <div id="sheet"><div class="s"><div class="grab"></div><div class="shead" id="sHead"></div><div class="sbody" id="sBody"></div></div></div>
 <div id="login"><div class="big">Verträge</div><div id="loginText">Mit deinem Microsoft-Konto anmelden, um die Verträge aus OneDrive zu laden.</div><button class="btn" id="bLogin">Mit Microsoft anmelden</button></div>
@@ -284,7 +292,16 @@ const AUTH = {
     return AUTH.mem.p;
   },
   async vergessen(){ AUTH.mem.access = null; AUTH.mem.exp = 0; localStorage.removeItem('vapp.tok'); await KS.del('rt'); },
-  async logout(){ await AUTH.vergessen(); localStorage.removeItem('vapp.basis'); location.replace(AUTH.redirect); }
+  /* Abmelden = auf diesem Gerät alles vergessen: Anmeldung, Schlüssel, Anordnung, Gelesen-Markierungen, App-Cache
+     (Red-Team 09.12.2026, Befund 9). In OneDrive bleibt alles erhalten. */
+  async logout(){
+    await AUTH.vergessen();
+    Object.keys(localStorage).filter(k => k.startsWith('vapp.')).forEach(k => localStorage.removeItem(k));
+    sessionStorage.clear();
+    try{ indexedDB.deleteDatabase('vapp'); }catch(e){}
+    try{ if(window.caches) for(const k of await caches.keys()) await caches.delete(k); }catch(e){}
+    location.replace(AUTH.redirect);
+  }
 };
 /* Kleiner Schlüssel-Speicher in IndexedDB (CryptoKey bleibt nicht exportierbar) */
 const KS = {
@@ -327,7 +344,26 @@ const SRC = {
     if(MODE === 'vorschau') return null;
     try{ return await (await graph(itemUrl(p) + '/content', {cache: 'no-store'})).text(); }catch(e){ if(e.status === 404) return null; throw e; }
   },
-  async write(p, text){ await graph(itemUrl(p) + '/content', {method: 'PUT', headers: {'Content-Type': 'text/plain; charset=utf-8'}, body: text}); },
+  /* Konfliktsicher speichern (Red-Team 09.12.2026, Befund 8): Inhalt zusammen mit eTag lesen, beim Schreiben If-Match senden.
+     Hat jemand die Datei dazwischen geändert, antwortet Graph mit 412 → neu lesen, zusammenführen, nochmal. */
+  async etag(p){ try{ return (await (await graph(itemUrl(p) + '?$select=eTag', {cache: 'no-store'})).json()).eTag || null; }catch(e){ if(e.status === 404) return null; throw e; } },
+  async mitTag(p){
+    if(MODE === 'vorschau') return {text: null, etag: null};
+    const etag = await SRC.etag(p);   /* eTag zuerst: ändert sich die Datei danach, schlägt das Schreiben mit 412 fehl */
+    return {text: etag ? await SRC.text(p) : null, etag};
+  },
+  ifMatchAus: false,
+  async write(p, text, etag){
+    const h = {'Content-Type': 'text/plain; charset=utf-8'}; if(etag && !SRC.ifMatchAus) h['If-Match'] = etag;
+    try{
+      const r = await graph(itemUrl(p) + '/content', {method: 'PUT', headers: h, body: text});
+      try{ return (await r.json()).eTag || null; }catch(e){ return null; }
+    }catch(e){
+      /* 412, obwohl die Datei unverändert ist → der Dienst wertet If-Match hier nicht aus: ohne weiter wie bisher */
+      if(e.status === 412 && h['If-Match'] && await SRC.etag(p).catch(() => null) === etag){ SRC.ifMatchAus = true; return SRC.write(p, text, null); }
+      throw e;
+    }
+  },
   async json(p){ const t = await SRC.text(p); if(!t) return null; try{ return JSON.parse(t.replace(/^﻿/, '')); }catch(e){ return null; } },
   logoCache: {},
   async logo(p){
@@ -348,6 +384,8 @@ const SRC = {
    ===================================================================== */
 let D = {vertraege: [], dateien: [], logos: [], erinnerungen: [], auftraege: [], erledigt: [], offen: [], vergleiche: []};
 let jobs = [], reminders = [], erledigt = [], V = [], LOGOS = {};
+/* Fahrtkosten-Abrechnung je Quartal (cockpit/kinderbetreuung.json): Einträge "JJJJ-Qn" (tage, km, satz, betrag), Eintrag "satz" = Vorgabe */
+let kiba = [];
 /* Eigene Inhaber kommen aus den Daten (daten.js „eigene“), damit keine Namen im öffentlichen Code stehen.
    Ohne Angabe: die Personen aus dem häufigsten gemeinsamen Inhaber („A & B“). */
 let EIGENE = [''];
@@ -374,12 +412,14 @@ async function ladeDaten(){
     await loadScript((BEISPIEL ? '../cockpit/test/beispieldaten.js' : '../cockpit/daten.js') + '?t=' + Date.now());
     D = window.COCKPIT;
     jobs = mergeById(LS.get('jobsLokal', []), D.auftraege); reminders = D.erinnerungen || []; erledigt = D.erledigt || [];
+    kiba = mergeById(LS.get('kibaLokal', []), D.kinderbetreuung || []);
   } else {
     BASIS = await findeBasis();
     const t = await SRC.text('cockpit/daten.js');
     if(!t) throw new Error('cockpit/daten.js fehlt im OneDrive-Ordner');
     D = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
-    const [a, e, r, v] = await Promise.all(['auftraege', 'erinnerungen', 'erledigt', 'vertraege'].map(n => SRC.json('cockpit/' + n + '.json')));
+    const [a, e, r, v, k] = await Promise.all(['auftraege', 'erinnerungen', 'erledigt', 'vertraege', 'kinderbetreuung'].map(n => SRC.json('cockpit/' + n + '.json')));
+    kiba = mergeById(Array.isArray(k) ? k : [], D.kinderbetreuung || []);
     jobs = mergeById(a || [], D.auftraege); reminders = mergeById(e || [], D.erinnerungen); erledigt = mergeById(r || [], D.erledigt);
     if(Array.isArray(v)) D.vertraege = v;   /* vertraege.json ist aktueller als daten.js */
   }
@@ -448,16 +488,29 @@ function zeitleiste90(){
 }
 /* Schreiben: Datei lesen, nach id zusammenführen, nur bei Änderung schreiben (wie das Cockpit) */
 async function speichern(){
-  if(MODE === 'vorschau'){ LS.set('jobsLokal', jobs.filter(j => j.quelle === 'App')); return; }
-  try{
-    for(const [name, get, set] of [['auftraege', () => jobs, x => jobs = x], ['erinnerungen', () => reminders, x => reminders = x], ['erledigt', () => erledigt, x => erledigt = x]]){
-      const p = 'cockpit/' + name + '.json', alt = await SRC.text(p);
-      let f = []; try{ f = alt ? JSON.parse(alt.replace(/^﻿/, '')) : []; }catch(e){}
-      set(mergeById(get(), Array.isArray(f) ? f : []));
-      const neu = JSON.stringify(get(), null, 2) + '\n';
-      if(neu !== alt && get().length) await SRC.write(p, neu);
+  if(MODE === 'vorschau'){ LS.set('jobsLokal', jobs.filter(j => j.quelle === 'App')); LS.set('kibaLokal', kiba); return; }
+  const fehler = [];
+  for(const [name, get, set] of [['auftraege', () => jobs, x => jobs = x], ['erinnerungen', () => reminders, x => reminders = x], ['erledigt', () => erledigt, x => erledigt = x], ['kinderbetreuung', () => kiba, x => kiba = x]]){
+    const p = 'cockpit/' + name + '.json';
+    for(let versuch = 1; ; versuch++){
+      try{
+        const {text: alt, etag} = await SRC.mitTag(p);
+        let f = [];
+        /* Datei unlesbar oder falsches Format: nichts schreiben, sonst würde der lokale Stand sie ersetzen */
+        if(alt){ try{ f = JSON.parse(alt.replace(/^﻿/, '')); }catch(e){ throw new Error(name + '.json ist nicht lesbar – nichts geschrieben'); } }
+        if(!Array.isArray(f)) throw new Error(name + '.json hat ein unerwartetes Format – nichts geschrieben');
+        set(mergeById(get(), f));
+        const neu = JSON.stringify(get(), null, 2) + '\n';
+        if(neu !== alt && get().length) await SRC.write(p, neu, etag);
+        break;
+      }catch(e){
+        if(e.status === 412 && versuch < 3) continue;   /* inzwischen geändert: neu lesen und zusammenführen */
+        fehler.push(e.status === 412 ? name + '.json wird gerade woanders geändert – bitte gleich nochmal' : e.message);
+        break;
+      }
     }
-  }catch(e){ toast('Speichern fehlgeschlagen: ' + e.message); }
+  }
+  if(fehler.length) toast('Speichern fehlgeschlagen: ' + fehler.join(' · '));
 }
 
 /* --- Zuordnung, Meldungen (rote Zahl), Aufgaben --- */
@@ -559,16 +612,25 @@ function layoutAbgleichen(){
     if(f) f.ids.push(v.id); else LAYOUT.items.push(v.id);
   });
 }
+let LAYOUT_TAG = null;   /* eTag der Anordnung beim Laden (Befund 8: kein blindes Überschreiben) */
 async function ladeLayout(){
   let l = null;
-  if(MODE === 'onedrive') l = await SRC.json('cockpit/app_layout.json');
+  if(MODE === 'onedrive'){
+    const x = await SRC.mitTag('cockpit/app_layout.json'); LAYOUT_TAG = x.etag;
+    try{ l = x.text ? JSON.parse(x.text.replace(/^﻿/, '')) : null; }catch(e){ l = null; }
+  }
   if(!l) l = LS.get('layout', null);
   LAYOUT = l && Array.isArray(l.items) ? l : standardLayout();
   layoutAbgleichen();
 }
 async function speichereLayout(){
   LS.set('layout', LAYOUT);
-  if(MODE === 'onedrive'){ try{ await SRC.write('cockpit/app_layout.json', JSON.stringify(LAYOUT, null, 2) + '\n'); }catch(e){ toast('Anordnung nicht gespeichert: ' + e.message); } }
+  if(MODE !== 'onedrive') return;
+  try{ LAYOUT_TAG = await SRC.write('cockpit/app_layout.json', JSON.stringify(LAYOUT, null, 2) + '\n', LAYOUT_TAG); }
+  catch(e){
+    if(e.status === 412){ toast('Die Anordnung wurde inzwischen auf einem anderen Gerät geändert – neu geladen. Bitte die letzte Änderung wiederholen.'); await ladeLayout().catch(() => {}); render(); return; }
+    toast('Anordnung nicht gespeichert: ' + e.message);
+  }
 }
 const vById = id => V.find(v => v.id === id);
 
@@ -617,9 +679,9 @@ function openFolder(id){
   /* Ordner zoomt aus seinem Symbol auf */
   const el = [...document.querySelectorAll('#grid [data-f]')].find(x => x.dataset.f === id), p = $('#fol .panel');
   if(el){ const r = el.getBoundingClientRect(); p.style.transformOrigin = `${r.left + r.width / 2 - p.offsetLeft}px ${r.top + r.height / 2 - p.offsetTop}px`; }
-  OPENF = id; renderFolder();
+  OPENF = id; document.body.classList.add('fol-on'); renderFolder();
 }
-function closeFolder(){ OPENF = null; $('#fol').classList.remove('on'); }
+function closeFolder(){ OPENF = null; document.body.classList.remove('fol-on'); $('#fol').classList.remove('on'); }
 
 /* --- Sheet (Detailseite und Listen) --- */
 /* Home-Bildschirm-App auf dem iPhone: reserviert iOS unten schon einen Streifen (sichtbare Höhe deutlich
@@ -627,12 +689,10 @@ function closeFolder(){ OPENF = null; $('#fol').classList.remove('on'); }
 function appHoehe(){
   const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches, st = document.documentElement.style;
   const voll = innerHeight >= innerWidth ? screen.height : screen.width;
-  /* Test Statusleiste "black" (undurchsichtig): iOS zieht deren Hoehe schon ab, Streifen unten erst ab > 80 */
-  if(sa && voll - innerHeight > 80) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
-  const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
-  document.body.appendChild(p); const cs = getComputedStyle(p), m = document.getElementById('mess');
-  if(m && sa) m.textContent = `Test: Bildschirm ${voll} · sichtbar ${innerHeight} · oben ${parseInt(cs.paddingTop)} · unten ${parseInt(cs.paddingBottom)}`;
-  p.remove();
+  /* Deckt die Seite die Statusleiste mit ab (oben > 0), zaehlt jede fehlende Hoehe; sonst gehen rund 60 Punkte fuer die Statusleiste ab */
+  const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)';
+  document.body.appendChild(p); const oben = p.offsetHeight; p.remove();
+  if(sa && voll - innerHeight > (oben ? 20 : 80)) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
 }
 appHoehe(); addEventListener('resize', appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
 /* "2026-12-11 09:57" ->"Stand heute, 09:57" / "gestern" / "10.12., 09:57" */
@@ -646,7 +706,7 @@ function openSheet(head, body){
   const offen = $('#sheet').classList.contains('on');
   $('#sHead').innerHTML = head + '<button class="x" id="sClose">Fertig</button>'; $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
   if(offen) for(const el of [$('#sHead'), $('#sBody')]){ el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }   /* Inhalt wechselt: sanft einblenden */
-  $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); $('#sClose').onclick = closeSheet;
+  $('#home').style.setProperty('--scrollY', scrollY + 'px'); $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); $('#sClose').onclick = closeSheet;
 }
 function closeSheet(){ $('#sheet').classList.remove('on'); document.body.classList.remove('sheet-on'); render(); }
 /* Fenster am Kopf nach unten ziehen = schließen (wie in iOS) */
@@ -662,12 +722,29 @@ function closeSheet(){ $('#sheet').classList.remove('on'); document.body.classLi
     if(dy > 120 || (dy > 40 && dy / (Date.now() - t0) > .5)) closeSheet();
   });
 })();
+/* Ein-Klick-Ziele aus Aufträgen (können aus fremden Mails stammen): nur Anbieter aus logos.json (domain/login) gelten als bekannt.
+   Fremde Ziele werden sichtbar markiert und erst nach Rückfrage geöffnet (Red-Team 09.12.2026, Befund 2). */
+const hostOf = u => { try{ return new URL(u).hostname.toLowerCase(); }catch(e){ return ''; } };
+function bekannterHost(host){
+  host = String(host || '').toLowerCase().replace(/\.$/, ''); if(!host) return false;
+  const ds = (D.logos || []).flatMap(l => [l.domain, hostOf(safeUrl(l.login))]).filter(Boolean).map(d => String(d).toLowerCase().replace(/^www\./, ''));
+  return ds.some(d => host === d || host.endsWith('.' + d));
+}
+const fremdMarke = host => ` <span class="tag t-warn">⚠ unbekannte Adresse: ${esc(host || '?')}</span>`;
 function aktionenHtml(j){
   const a = Array.isArray(j.aktionen) ? j.aktionen : [];
   const btn = a.map((x, i) => {
-    if(x.typ === 'mail'){ const q = []; if(x.cc) q.push('cc=' + encodeURIComponent(x.cc)); if(x.betreff) q.push('subject=' + encodeURIComponent(x.betreff)); if(x.text) q.push('body=' + encodeURIComponent(x.text)); return `<a href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}">${ico('mail')} ${esc(x.titel || 'Mail')}</a>`; }
+    if(x.typ === 'mail'){
+      const q = []; if(x.cc) q.push('cc=' + encodeURIComponent(x.cc)); if(x.betreff) q.push('subject=' + encodeURIComponent(x.betreff)); if(x.text) q.push('body=' + encodeURIComponent(x.text));
+      const hosts = [x.an, x.cc].join(',').split(/[,;\s]+/).filter(s => s.includes('@')).map(s => s.split('@').pop().toLowerCase());
+      const fremd = hosts.filter(h => !bekannterHost(h));
+      return `<a href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}"${fremd.length ? ` data-fremd="${esc(fremd.join(', '))}"` : ''}>${ico('mail')} ${esc(x.titel || 'Mail')}${fremd.length ? fremdMarke(fremd.join(', ')) : ''}</a>`;
+    }
     if(x.typ === 'datei' && x.pfad) return `<button class="sec2" data-open="${esc(x.pfad)}">${ico('doc')} ${esc(x.titel || 'Datei')}</button>`;
-    if((x.typ === 'portal' || x.typ === 'link') && safeUrl(x.url)) return `<a class="sec2" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${ico(x.typ === 'portal' ? 'key' : 'link')} ${esc(x.titel || 'Link')}</a>`;
+    if((x.typ === 'portal' || x.typ === 'link') && safeUrl(x.url)){
+      const h = hostOf(safeUrl(x.url)), fremd = !bekannterHost(h);
+      return `<a class="sec2" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer"${fremd ? ` data-fremd="${esc(h)}"` : ''}>${ico(x.typ === 'portal' ? 'key' : 'link')} ${esc(x.titel || 'Link')}${fremd ? fremdMarke(h) : ''}</a>`;
+    }
     return '';
   }).join('');
   const hin = a.filter(x => x.typ === 'hinweis').map(x => `<div class="hinweis">${ico('bulb')}${esc(x.text)}</div>`).join('');
@@ -717,6 +794,65 @@ function openVergleich(i, vid){
   if(vid) b += `<div class="akt"><button class="sec2" data-v="${esc(vid)}">‹ Zurück zum Vertrag</button></div>`;
   openSheet(`<div class="ic">${ico('search')}</div><div><h2>${esc(x.titel || c.titel)}</h2><div class="k">Vergleich${x.datum ? ' · ' + fmt(parseDate(x.datum)) : ''}</div></div>`, b);
 }
+/* --- Quartalsabrechnung (Fahrtkosten): Tage je Monat eintippen, Betrag sehen, je Quartal speichern --- */
+const KIBA_ID = 'Kinderbetreuung|Betreuungsvereinbarung';
+const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const kibaVorgabe = () => { const x = kiba.find(z => z.id === 'satz') || {}; return {km: Number(x.km) || 0, satz: Number(x.satz) || 0.30, geprueftAm: x.geprueftAm || ''}; };
+const kibaQ = d => `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
+const kibaBetrag = (tage, km, satz) => Math.round(tage.reduce((a, t) => a + (Number(t) || 0), 0) * km * 2 * satz * 100) / 100;
+const kibaListe = () => kiba.filter(x => /^\d{4}-Q[1-4]$/.test(String(x.id))).sort((a,b) => String(b.id).localeCompare(String(a.id)));
+const zahl = n => Number(n).toLocaleString('de-DE');
+let kibaSel = null;
+function kibaHtml(v){
+  if(v.id !== KIBA_ID) return '';
+  const vor = kibaVorgabe();
+  if(!kibaSel) kibaSel = kibaQ(addDays(today, -45));   /* das Quartal, das gerade endet oder zuletzt geendet hat */
+  const opts = []; for(let i = 0; i < 8; i++) opts.push(kibaQ(new Date(today.getFullYear(), today.getMonth() - 3 * i, 1)));
+  if(!opts.includes(kibaSel)) opts.push(kibaSel);
+  const e = kiba.find(x => x.id === kibaSel) || {};
+  const m0 = (Number(kibaSel.slice(6)) - 1) * 3;
+  const tage = Array.isArray(e.tage) ? e.tage : ['', '', ''];
+  const km = e.km != null ? e.km : vor.km, satz = e.satz != null ? e.satz : vor.satz;
+  const liste = kibaListe(), jahre = {};
+  liste.forEach(x => { const j = String(x.id).slice(0, 4); jahre[j] = (jahre[j] || 0) + (Number(x.betrag) || 0); });
+  const n = tage.reduce((a, t) => a + (Number(t) || 0), 0);
+  return `<div class="sec"><h3>Quartal abrechnen</h3><div class="card">
+    <div class="row kv"><span>Quartal</span><select class="kin" id="kibaQ">${opts.map(o => `<option value="${o}"${o === kibaSel ? ' selected' : ''}>${o.replace('-', ' ')}${kiba.some(x => x.id === o) ? ' ✓' : ''}</option>`).join('')}</select></div>
+    ${[0,1,2].map(i => `<div class="row kv"><span>Tage ${MONATE[m0 + i]}</span><input class="kin" type="number" min="0" max="31" step="1" inputmode="numeric" data-kt="${i}" value="${esc(tage[i] ?? '')}"></div>`).join('')}
+    <div class="row kv"><span>km einfach</span><input class="kin" type="number" min="0" step="1" inputmode="numeric" id="kibaKm" value="${esc(km)}"></div>
+    <div class="row kv"><span>€ je km</span><input class="kin" type="number" min="0" step="0.01" inputmode="decimal" id="kibaSatz" value="${esc(satz)}"></div>
+    <div class="row"><div class="kv"><span>Zu überweisen</span><b id="kibaSum" style="font-size:20px">${eur(kibaBetrag(tage, km, satz))}</b></div>
+      <div class="m"><span id="kibaWeg">${zahl(n)} Tage × ${zahl(km)} km × 2 × ${eur(Number(satz))}</span> · ${e.id ? 'gespeichert' + (e.am ? ' am ' + esc(String(e.am).split(',')[0]) : '') : 'noch nicht gespeichert'}${vor.geprueftAm ? ' · Satz geprüft am ' + fmt(parseDate(vor.geprueftAm)) : ''}</div></div>
+    </div><button class="btn" id="kibaSave">Speichern</button>
+    ${liste.length ? `<div class="card" style="margin-top:10px">${liste.map(x => `<div class="row kv"><span>${esc(String(x.id).replace('-', ' '))} · ${(x.tage || []).map(zahl).join(' + ')} Tage</span><span>${eur(Number(x.betrag) || 0)}</span></div>`).join('')}${Object.keys(jahre).sort().reverse().map(j => `<div class="row kv"><span>Summe ${j}</span><span><b>${eur(jahre[j])}</b></span></div>`).join('')}</div>` : ''}
+  </div>`;
+}
+function kibaLesen(){
+  const tage = [0,1,2].map(i => Math.max(0, Number($(`#sBody [data-kt="${i}"]`).value) || 0));
+  return {tage, km: Math.max(0, Number($('#kibaKm').value) || 0), satz: Math.max(0, Number($('#kibaSatz').value) || 0)};
+}
+function kibaRechnen(){
+  const x = kibaLesen(), n = x.tage.reduce((a, t) => a + t, 0);
+  $('#kibaSum').textContent = eur(kibaBetrag(x.tage, x.km, x.satz));
+  $('#kibaWeg').textContent = `${zahl(n)} Tage × ${zahl(x.km)} km × 2 × ${eur(x.satz)}`;
+}
+function kibaBinden(v){
+  if(!$('#kibaSave')) return;
+  $('#kibaQ').onchange = e => { kibaSel = e.target.value; openVertrag(v.id); };
+  $('#sBody').querySelectorAll('input.kin').forEach(el => el.oninput = kibaRechnen);
+  $('#kibaSave').onclick = async e => {
+    if(e.currentTarget.disabled) return;
+    const x = kibaLesen();
+    if(!x.km || !x.satz){ toast('Kilometer und Satz dürfen nicht leer sein.'); return; }
+    e.currentTarget.disabled = true;
+    let k = kiba.find(z => z.id === kibaSel);
+    if(!k){ k = {id: kibaSel}; kiba.push(k); }
+    Object.assign(k, x, {betrag: kibaBetrag(x.tage, x.km, x.satz), am: new Date().toLocaleString('de-DE'), ts: Date.now()});
+    const betrag = k.betrag, q = kibaSel.replace('-', ' ');
+    await speichern(); openVertrag(v.id);
+    toast(`${q} gespeichert: ${eur(betrag)} zu überweisen` + (MODE === 'vorschau' ? ' (Vorschau: nur hier).' : '.'));
+  };
+}
 let OFFENV = null;
 function openVertrag(id){
   const v = vById(id); if(!v) return; OFFENV = v.id;
@@ -731,6 +867,7 @@ function openVertrag(id){
   const kb = kuendbarkeit(v), kLink = /^https:\/\/[^\s"'<>]+$/i.test(String(v.kuendigungsLink || '').trim()) ? String(v.kuendigungsLink).trim() : '';
   let b = '';
   if(du.length) b += `<div class="sec"><h3>Für dich zu tun</h3><div class="card">${du.map(j => jobHtml(j)).join('')}</div></div>`;
+  b += kibaHtml(v);
   b += `<div class="sec"><h3>Vertrag</h3><div class="card">${facts.map(([k, x]) => `<div class="row kv"><span>${k}</span><span>${esc(x)}</span></div>`).join('')}${v.notiz ? `<div class="row">${esc(v.notiz)}</div>` : ''}${web ? `<div class="row"><a href="${esc(web)}" target="_blank" rel="noopener noreferrer">${a.login ? 'Zum Login' : 'Webseite'} ${esc(a.domain || '')} ↗</a></div>` : ''}</div></div>`;
   if(kb || kLink) b += `<div class="sec"><h3>Kündigung</h3><div class="card"><div class="row">${kb ? `${kbTag(kb)} <span>${esc(kbKurz(kb))}</span>` : ''}${kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : ''}${kb ? `<details class="mehr"><summary>Details</summary>${esc(kb.text)}</details>` : ''}</div></div><div class="recht">⚖ Keine Rechtsberatung</div></div>`;
   if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row">${terminTag(parseDate(r.datum))} ${esc(r.text)}</div>`).join('')}</div></div>`;
@@ -747,6 +884,7 @@ function openVertrag(id){
     await speichern(); toast(MODE === 'vorschau' ? 'Vorschau: Auftrag nur hier gespeichert.' : 'Gesendet. Claude erledigt ihn beim nächsten Lauf.'); openVertrag(v.id);
   };
   $('#vScan').onclick = () => openScan(v);
+  kibaBinden(v);
   alsGesehen(v);
 }
 
@@ -905,6 +1043,11 @@ $('#sBody').addEventListener('click', async e => {
   const a = e.target.closest('[data-antwbtn]');
   if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); await speichern(); toast('Antwort gesendet.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
 });
+/* Unbekannte Adresse (Befund 2): erst nach Rückfrage öffnen */
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-fremd]'); if(!f) return;
+  if(!confirm(`Unbekannte Adresse: ${f.dataset.fremd}\n\nDieses Ziel gehört zu keinem Anbieter aus deiner Liste. Es kann aus einer fremden Mail stammen.\nNur öffnen, wenn du die Adresse kennst.`)){ e.preventDefault(); e.stopPropagation(); }
+}, true);
 $('#sheet').addEventListener('click', e => { if(e.target.id === 'sheet') closeSheet(); });
 $('#fol').addEventListener('click', e => { if(e.target.id === 'fol' || e.target.classList.contains('panel')) closeFolder(); });
 
@@ -995,7 +1138,7 @@ $('#bNewFolder').onclick = async () => { const nf = {t: 'f', id: 'f' + Date.now(
 $('#bReload').onclick = () => start(true);
 $('#bScan').onclick = () => openScan();
 $('#bLogout').hidden = MODE !== 'onedrive';
-$('#bLogout').onclick = () => { if(confirm('Abmelden? Die App vergisst die Anmeldung auf diesem Gerät.')) AUTH.logout(); };
+$('#bLogout').onclick = () => { if(confirm('Abmelden und die App-Daten auf diesem Gerät löschen (Anmeldung, Anordnung, Gelesen-Markierungen)?\n\nIn OneDrive bleibt alles erhalten.')) AUTH.logout(); };
 
 /* =====================================================================
    Start
