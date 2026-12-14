@@ -105,7 +105,6 @@ html{ background:var(--bg2); }
 #dock .d-suche .ic{ background:linear-gradient(165deg,#6fb8ff,#1468e0); }
 #dock .d-anfrage .ic{ background:linear-gradient(165deg,#ffb04a,#f0611e); }
 #dock .d-anfrage .ic .i{ transform:translate(-4%, 4%); }
-@media (max-width:699px){ #dock{ --icon:54px; } }
 #dock .d-termine .ic{ background:#fff; color:#1c1c1e; flex-direction:column; justify-content:flex-start; padding-top:calc(var(--icon) * .1); }
 .calic b{ display:block; color:#ff3b30; font-size:calc(var(--icon) * .17); font-weight:600; line-height:1; text-align:center; }
 .calic span{ display:block; font-size:calc(var(--icon) * .44); font-weight:300; line-height:1.05; text-align:center; letter-spacing:-1px; }
@@ -738,7 +737,7 @@ function render(){
   const du = duJobs().length, termine = termineListe().filter(t => t.n <= 14).length, claude = jobs.filter(j => !j.done && !(j.rueckfrage && !j.antwort)).length;
   const heute = new Date(), kal = `<div class="calic"><b>${heute.toLocaleDateString('de-DE', {weekday: 'short'})}</b><span>${heute.getDate()}</span></div>`;
   $('#dock').innerHTML = [
-    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['claude', ico('spark'), 'Claude', claude], ['suche', ico('search'), 'Suche', 0], ['anfrage', ico('send'), 'Anfrage', 0]
+    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['anfrage', ico('send'), 'Anfrage', claude]   /* Claude-Liste und Suche: nach unten wischen oder Anfrage */
   ].map(([k, i, l, n]) => `<div class="app d-${k}" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${k === 'du' ? ' du' : ''}">${n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
   if(!render.intro && LAYOUT.items.length){ render.intro = true; const g = $('#grid'); [...g.children].forEach((el, i) => el.style.animationDelay = Math.min(i, 24) * 22 + 'ms'); g.classList.add('intro'); setTimeout(() => g.classList.remove('intro'), 1400); }
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
@@ -1174,7 +1173,7 @@ $('#spSend').onclick = async () => {
   Object.assign(j, {titel: q.replace(/\s+/g, ' ').slice(0, 60), text: q + (v ? `\n\nGehört zum Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}` : ''), vertragId: v ? v.id : undefined, ts: Date.now()});
   const ok = await speichern(); b.disabled = false; if(ok === false) return;
   SPJOB = null; $('#spText').value = ''; closeSpot(); render();
-  toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Anfrage gesendet. Das Ergebnis steht unter „Claude“.');
+  toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Anfrage gesendet. Das Ergebnis findest du unter „Anfrage“.');
 };
 /* Nach unten wischen: Startseite, Ordner und jedes Fenster, wenn der Inhalt ganz oben steht. Am Fensterkopf ziehen schliesst weiterhin. */
 (() => {
