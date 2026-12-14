@@ -133,6 +133,8 @@ html{ background:var(--bg2); }
 .shead .ic{ --icon:48px; flex:0 0 auto; box-shadow:none; border:1px solid var(--line); }
 .shead h2{ margin:0; font-size:19px; }
 .shead .k{ font-size:13px; color:var(--muted); }
+.shead .zur{ flex:0 0 auto; width:38px; height:38px; margin:0 -4px 0 -6px; border-radius:50%; background:var(--line); color:var(--blue); display:grid; place-items:center; }
+.shead .zur .i{ width:22px; height:22px; stroke-width:2.6; margin-left:-2px; }
 .shead .x{ margin-left:auto; font-size:16px; color:var(--blue); font-weight:600; padding:6px; }
 .sbody{ overflow-y:auto; overscroll-behavior:contain; padding:6px 16px calc(var(--sab) + 30px); -webkit-overflow-scrolling:touch; }
 .sec{ margin-top:18px; }
@@ -461,8 +463,15 @@ async function ladeDaten(){
   V = (D.vertraege || []).filter(v => v && !v.geloescht).map(v => ({...v, id: String(v.id), kategorie: v.kategorie || 'Sonstiges', anbieter: v.anbieter || '',
     fremd: !EIGENE.includes(String(v.inhaber || '').trim()), ende: /^(beendet|gekündigt)/i.test(String(v.status || '')), fd: fristOf(v), bd: parseDate(v.beginn),
     kosten: v.kosten === '' || v.kosten == null || isNaN(Number(v.kosten)) ? null : Number(v.kosten)}));
-  LOGOS = {};
-  await Promise.all((D.logos || []).map(async l => { if(l.datei) { const url = await SRC.logo(l.datei), k = url && (KACHEL[l.datei] ||= await logoKachel(url)); LOGOS[l.muster.toLowerCase()] = {...l, url: k || url, kachel: !!k}; } }));
+  /* Erst Originale (bzw. schon fertige Kacheln) zeigen, Kacheln im Hintergrund nachziehen - der Start wartet nicht darauf */
+  const neueLogos = {}, offenK = [];
+  await Promise.all((D.logos || []).map(async l => {
+    if(!l.datei) return;
+    const url = await SRC.logo(l.datei), k = KACHEL[l.datei], x = neueLogos[l.muster.toLowerCase()] = {...l, url: k || url, kachel: !!k};
+    if(url && !k) offenK.push(async () => { const n = await logoKachel(url); if(n){ KACHEL[l.datei] = n; x.url = n; x.kachel = true; } });
+  }));
+  LOGOS = neueLogos;
+  if(offenK.length) Promise.all(offenK.map(f => f())).then(() => { if(LAYOUT && !drag) render(); });
   gesehenStart();
 }
 function fristOf(v){
@@ -611,7 +620,7 @@ async function logoKachel(url){
     let src = url;
     const b = await (await fetch(url)).blob();
     if(/svg/.test(b.type)) src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
-    const im = new Image(); im.src = src; await im.decode();
+    const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = src; });
     const w = im.naturalWidth, h = im.naturalHeight; if(!w || !h) return null;
     const N = 160, mk = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
     const t = mk(N), tx = t.getContext('2d', {willReadFrequently: true}); tx.drawImage(im, 0, 0, N, N);
@@ -773,14 +782,32 @@ function standText(s){
   const t = Math.round((h - d) / 864e5), tag = t === 0 ? 'heute' : t === 1 ? 'gestern' : `${m[3]}.${m[2]}.`;
   return `Stand ${tag}${m[4] ? ', ' + m[4] : ''}`;
 }
+/* Zurueck: gemerkte Fenster samt Scrollstelle (und Suchtext). merken() vor dem Weitergehen, zurueck() oeffnet das vorige wieder. */
+let VIEW = null, NAV = [];
+function merken(){
+  if($('#sheet').classList.contains('on') && VIEW) NAV.push({...VIEW, y: $('#sBody').scrollTop, q: $('#sq') ? $('#sq').value : ''}); else NAV = [];
+}
+function ansicht(k, id, vid){
+  VIEW = {k, id, vid};
+  while(NAV.length && NAV[NAV.length - 1].k === k && NAV[NAV.length - 1].id === id) NAV.pop();
+}
+function zurueck(){
+  const n = NAV.pop(); if(!n){ closeSheet(); return; }
+  if(n.k === 'vertrag') openVertrag(n.id);
+  else if(n.k === 'vgl'){ openVergleich(n.id, n.vid); SHEETV = n.vid; }
+  else{ openDock(n.k); if(n.k === 'suche' && n.q){ $('#sq').value = n.q; $('#sq').oninput(); } }
+  $('#sBody').scrollTop = n.y;
+}
 function openSheet(head, body){
+
   SHEETV = null;
   const offen = $('#sheet').classList.contains('on');
-  $('#sHead').innerHTML = head + '<button class="x" id="sClose">Fertig</button>'; $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
+  $('#sHead').innerHTML = (NAV.length ? '<button class="zur" id="sZur" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' : '') + head + '<button class="x" id="sClose">Fertig</button>'; $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
   if(offen) for(const el of [$('#sHead'), $('#sBody')]){ el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }   /* Inhalt wechselt: sanft einblenden */
   $('#home').style.setProperty('--scrollY', scrollY + 'px'); $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); $('#sClose').onclick = closeSheet;
+  if($('#sZur')) $('#sZur').onclick = zurueck;
 }
-function closeSheet(){ $('#sheet').classList.remove('on'); document.body.classList.remove('sheet-on'); render(); }
+function closeSheet(){ NAV = []; VIEW = null; $('#sheet').classList.remove('on'); document.body.classList.remove('sheet-on'); render(); }
 /* Fenster am Kopf nach unten ziehen = schließen (wie in iOS) */
 (() => {
   const sh = $('#sheet'), s = sh.querySelector('.s'); let y0 = null, dy = 0, t0 = 0;
@@ -864,6 +891,7 @@ function openVergleich(i, vid){
   if(x.hinweis) b += `<div class="recht">${esc(x.hinweis)}</div>`;
   if(Array.isArray(x.quellen) && x.quellen.length) b += `<div class="sec"><h3>Quellen</h3><div class="card files">${x.quellen.filter(q => safeUrl(q.url)).map(q => `<a href="${esc(safeUrl(q.url))}" target="_blank" rel="noopener noreferrer">${esc(q.titel || q.url)} ↗</a>`).join('')}</div></div>`;
   if(vid) b += `<div class="akt"><button class="sec2" data-v="${esc(vid)}">‹ Zurück zum Vertrag</button></div>`;
+  ansicht('vgl', i, vid);
   openSheet(`<div class="ic">${ico('search')}</div><div><h2>${esc(x.titel || c.titel)}</h2><div class="k">Vergleich${x.datum ? ' · ' + fmt(parseDate(x.datum)) : ''}</div></div>`, b);
 }
 /* --- Quartalsabrechnung (Fahrtkosten): Tage je Monat eintippen, Betrag sehen, je Quartal speichern --- */
@@ -927,7 +955,7 @@ function kibaBinden(v){
 }
 let OFFENV = null;
 function openVertrag(id){
-  const v = vById(id); if(!v) return; OFFENV = v.id;
+  const v = vById(id); if(!v) return; OFFENV = v.id; ansicht('vertrag', v.id);
   const neuKeys = new Set(ungelesen(v));
   const vj = jobsZu(v).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
   const du = vj.filter(j => duAufgabe(j)), rest = vj.filter(j => !duAufgabe(j));
@@ -955,7 +983,7 @@ function openVertrag(id){
     jobs.push({id: Date.now(), titel: 'Frage: ' + v.anbieter, text: `Frage zu meinem Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}:\n${q}\n\nKontext:\nStatus: ${v.status || '–'}\nUnterlagen: ${v.ordner || '–'}`, am: new Date().toLocaleDateString('de-DE'), done: false, vertragId: v.id, quelle: 'App', ts: Date.now()});
     await speichern(); toast(MODE === 'vorschau' ? 'Vorschau: Auftrag nur hier gespeichert.' : 'Gesendet. Claude erledigt ihn beim nächsten Lauf.'); openVertrag(v.id);
   };
-  $('#vScan').onclick = () => openScan(v);
+  $('#vScan').onclick = () => { merken(); openScan(v); };
   kibaBinden(v);
   alsGesehen(v); SHEETV = v.id;
 }
@@ -1009,7 +1037,7 @@ async function hochladen(pfad, blob){
     if(!r.ok) throw new Error('Upload ' + r.status);
   }
 }
-function openScan(v){ if(SCAN) SCAN.seiten.forEach(s => URL.revokeObjectURL(s.url)); SCAN = {v: v || null, seiten: [], pdfs: [], note: ''}; renderScan(); }
+function openScan(v){ if(SCAN) SCAN.seiten.forEach(s => URL.revokeObjectURL(s.url)); SCAN = {v: v || null, seiten: [], pdfs: [], note: ''}; VIEW = {k: 'scan'}; renderScan(); }
 function renderScan(){
   const s = SCAN, v = s.v, n = s.seiten.length + s.pdfs.length;
   const kacheln = s.seiten.map((p, i) => `<div class="scpg"><img src="${p.url}" alt="Seite ${i + 1}"><button class="scx" data-scx="${i}" aria-label="Seite ${i + 1} entfernen">✕</button><span>${i + 1}</span></div>`).join('')
@@ -1071,6 +1099,7 @@ function termineListe(){
   return out.filter(t => t.n >= -7).sort((a,b) => a.d - b.d);
 }
 function openDock(k){
+  if(k !== 'anfrage') ansicht(k);
   if(k === 'du'){
     const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
     openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', l.length ? `<div class="sec"><div class="card">${l.map(j => jobHtml(j, true)).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>');
@@ -1131,9 +1160,9 @@ function closeSpot(){ $('#spText').blur(); $('#spot').classList.remove('on'); do
 $('#spText').oninput = spotRes;
 $('#spZu').onclick = closeSpot;
 $('#spRes').addEventListener('click', e => {
-  if(e.target.closest('[data-claude]')){ closeSpot(); openDock('claude'); return; }
+  if(e.target.closest('[data-claude]')){ closeSpot(); merken(); openDock('claude'); return; }
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); SRC.open(o.dataset.open); return; }
-  const v = e.target.closest('[data-v]'); if(v){ closeSpot(); $('#spText').value = ''; openVertrag(v.dataset.v); }
+  const v = e.target.closest('[data-v]'); if(v){ closeSpot(); $('#spText').value = ''; merken(); openVertrag(v.dataset.v); }
 });
 $('#spSend').onclick = async () => {
   const b = $('#spSend'), q = $('#spText').value.trim(), v = vById($('#spV').value);
@@ -1175,7 +1204,7 @@ $('#spSend').onclick = async () => {
 
 $('#sBody').addEventListener('click', async e => {
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); SRC.open(o.dataset.open); return; }
-  const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ openVergleich(+cm.dataset.cmp, OFFENV); SHEETV = OFFENV; return; }
+  const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ merken(); openVergleich(+cm.dataset.cmp, OFFENV); SHEETV = OFFENV; return; }
   const rb = e.target.closest('[data-rem]');
   if(rb){
     const r = reminders.find(x => String(x.id) === rb.dataset.rem); if(!r || rb.disabled) return;
@@ -1186,7 +1215,7 @@ $('#sBody').addEventListener('click', async e => {
     if(ok !== false) toast(fertig ? 'Erinnerung erledigt.' : 'Erinnerung wieder offen.');
     return;
   }
-  const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ openVertrag(v.dataset.v); return; }
+  const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ if(e.target.closest('button[data-v]') && NAV.length) zurueck(); else{ merken(); openVertrag(v.dataset.v); } return; }
   const d = e.target.closest('[data-du]');
   if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); await speichern(); toast('Abgehakt.'); d.closest('.row').remove(); } return; }
   const a = e.target.closest('[data-antwbtn]');
@@ -1310,7 +1339,15 @@ async function start(neu){
     $('#hSub').textContent = 'Fehler: ' + e.message; toast(e.message);
   }
 }
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && V.length && Date.now() - (start.last || 0) > 5 * 60e3){ start.last = Date.now(); start(); } });
+/* App blieb ueber Mitternacht offen: "heute" nachziehen, sonst stimmen "heute/morgen" und die Tageszahlen nicht */
+function tagPruefen(){
+  const h = new Date(); h.setHours(0,0,0,0); if(+h === +today || !V.length || drag) return;
+  today.setTime(+h); render();
+  if(VIEW && VIEW.k === 'termine'){ const y = $('#sBody').scrollTop; openDock('termine'); $('#sBody').scrollTop = y; }
+}
+setInterval(tagPruefen, 30e3);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') tagPruefen();
+ if(document.visibilityState === 'visible' && V.length && Date.now() - (start.last || 0) > 5 * 60e3){ start.last = Date.now(); start(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 start.last = Date.now(); start();
 </script>
