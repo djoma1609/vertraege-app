@@ -73,6 +73,7 @@ html{ background:var(--bg2); }
 .ic img{ width:76%; height:76%; object-fit:contain; border-radius:6px; }
 .ic .ini{ width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:calc(var(--icon) * .36); color:#fff; letter-spacing:.5px; }
 .app .lbl{ font-size:11.5px; line-height:1.2; text-align:center; max-width:calc(var(--icon) + 18px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+.app .lbl .tel{ opacity:.8; }
 .app.fremd .ic{ opacity:.8; }
 .app.ende .ic{ filter:grayscale(.85); opacity:.75; }
 .badge{ position:absolute; top:-6px; right:-6px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--red); color:#fff; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.3); z-index:2; }
@@ -642,7 +643,7 @@ function appHtml(x){
   if(typeof x === 'string'){
     const v = vById(x); if(!v) return '';
     const n = badgeOf(v), du = duOf(v);
-    return `<div class="app${v.fremd ? ' fremd' : ''}${v.ende ? ' ende' : ''}" data-id="${esc(v.id)}"><div class="ic">${iconInner(v)}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(kurzName(v))}</div></div>`;
+    return `<div class="app${v.fremd ? ' fremd' : ''}${v.ende ? ' ende' : ''}" data-id="${esc(v.id)}"><div class="ic">${iconInner(v)}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(kurzName(v))}${telArt(v)}</div></div>`;
   }
   const vs = x.ids.map(vById).filter(Boolean);
   const n = vs.reduce((s, v) => s + badgeOf(v), 0), du = vs.reduce((s, v) => s + duOf(v), 0);
@@ -651,6 +652,12 @@ function appHtml(x){
 function kurzName(v){
   const n = String(v.anbieter).replace(/\s*\((.*?)\)\s*/g, ' ').replace(/\b(GmbH|AG|SE|VVaG|a\.G\.|eG|KG)\b\.?/g, '').replace(/\s+/g, ' ').trim();
   return /[A-Za-zÄÖÜäöü0-9]/.test(n) ? n : String(v.art || 'Vertrag').split(/[\s(,/–-]+/).filter(Boolean).slice(0, 2).join(' ');
+}
+/* Mehrere Vertraege desselben Telefonanbieters: zweite Zeile unter dem Symbol nennt Handy oder Festnetz */
+function telArt(v){
+  if(!/Telekommunikation/.test(v.kategorie) || V.filter(x => x.kategorie === v.kategorie && kurzName(x) === kurzName(v)).length < 2) return '';
+  const t = /Mobilfunk|Handy/i.test(v.art) ? 'Handy' : /Festnetz|DSL|Internet|Kabel|Glasfaser/i.test(v.art) ? 'Festnetz' : '';
+  return t && `<br><span class="tel">${t}</span>`;
 }
 function render(){
   document.body.classList.toggle('edit', EDIT);
