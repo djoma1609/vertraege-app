@@ -178,6 +178,9 @@ textarea{ min-height:80px; resize:vertical; }
 .spfeld textarea{ display:block; background:transparent; border:0; border-radius:0; color:#fff; font-size:17px; padding:0 4px 10px; min-height:78px; max-height:30vh; resize:none; outline:0; }
 .spfeld textarea::placeholder{ color:#98989f; }
 .spleiste{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.spleiste select[hidden]{ display:none; }
+#spVn{ flex:1; min-width:0; padding-left:4px; color:#98989f; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #spVn:empty{ display:none; }
+#spRes .datei{ font-weight:500; overflow-wrap:anywhere; }
 .spleiste select{ min-width:0; max-width:75%; font:inherit; font-size:16px; color:#fff; background:#2f2f32; border:0; border-radius:20px; padding:9px 12px; text-overflow:ellipsis; }
 #spSend{ flex:0 0 auto; width:44px; height:44px; border-radius:50%; background:#d9532f; color:#fff; display:grid; place-items:center; transition:opacity .2s, transform .25s var(--spring); }
 #spSend .i{ width:24px; height:24px; stroke-width:2.4; } #spSend:active{ transform:scale(.9); } #spSend:disabled, #spSend.leer{ opacity:.4; }
@@ -251,7 +254,7 @@ body.spot-on{ overflow:hidden; }
 <div id="spot" role="dialog" aria-label="Claude und Suche"><div class="in">
   <div class="spkopf"><b>Claude &amp; Suche</b><button id="spZu">Abbrechen</button></div>
   <div class="spfeld"><textarea id="spText" placeholder="Suchen oder Claude fragen …"></textarea>
-    <div class="spleiste"><select id="spV" aria-label="Vertrag zur Anfrage"></select><button id="spSend" class="leer" title="Anfrage senden" aria-label="Anfrage senden"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>
+    <div class="spleiste"><select id="spV" aria-label="Vertrag zur Anfrage"></select><span id="spVn"></span><button id="spSend" class="leer" title="Anfrage senden" aria-label="Anfrage senden"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>
   <div id="spRes"></div>
 </div></div>
 <div id="zug"></div>
@@ -734,10 +737,10 @@ function render(){
   document.body.classList.toggle('edit', EDIT);
   $('#bEdit').textContent = EDIT ? 'Fertig' : 'Bearbeiten'; $('#bEdit').classList.toggle('on', EDIT);
   $('#grid').innerHTML = LAYOUT.items.map(appHtml).join('');
-  const du = duJobs().length, termine = termineListe().filter(t => t.n <= 14).length, claude = jobs.filter(j => !j.done && !(j.rueckfrage && !j.antwort)).length;
+  const du = duJobs().length, termine = termineListe().filter(t => t.n <= 14).length;
   const heute = new Date(), kal = `<div class="calic"><b>${heute.toLocaleDateString('de-DE', {weekday: 'short'})}</b><span>${heute.getDate()}</span></div>`;
   $('#dock').innerHTML = [
-    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['anfrage', ico('send'), 'Anfrage', claude]   /* Claude-Liste und Suche: nach unten wischen oder Anfrage */
+    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['anfrage', ico('send'), 'Anfrage', 0]   /* Suche: nach unten wischen oder Anfrage; Auftragsliste: unten in Fuer dich */
   ].map(([k, i, l, n]) => `<div class="app d-${k}" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${k === 'du' ? ' du' : ''}">${n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
   if(!render.intro && LAYOUT.items.length){ render.intro = true; const g = $('#grid'); [...g.children].forEach((el, i) => el.style.animationDelay = Math.min(i, 24) * 22 + 'ms'); g.classList.add('intro'); setTimeout(() => g.classList.remove('intro'), 1400); }
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
@@ -781,10 +784,10 @@ function standText(s){
   const t = Math.round((h - d) / 864e5), tag = t === 0 ? 'heute' : t === 1 ? 'gestern' : `${m[3]}.${m[2]}.`;
   return `Stand ${tag}${m[4] ? ', ' + m[4] : ''}`;
 }
-/* Zurueck: gemerkte Fenster samt Scrollstelle (und Suchtext). merken() vor dem Weitergehen, zurueck() oeffnet das vorige wieder. */
+/* Zurueck: gemerkte Fenster samt Scrollstelle. merken() vor dem Weitergehen, zurueck() oeffnet das vorige wieder. */
 let VIEW = null, NAV = [];
 function merken(){
-  if($('#sheet').classList.contains('on') && VIEW) NAV.push({...VIEW, y: $('#sBody').scrollTop, q: $('#sq') ? $('#sq').value : ''}); else NAV = [];
+  if($('#sheet').classList.contains('on') && VIEW) NAV.push({...VIEW, y: $('#sBody').scrollTop}); else NAV = [];
 }
 function ansicht(k, id, vid){
   VIEW = {k, id, vid};
@@ -794,7 +797,7 @@ function zurueck(){
   const n = NAV.pop(); if(!n){ closeSheet(); return; }
   if(n.k === 'vertrag') openVertrag(n.id);
   else if(n.k === 'vgl'){ openVergleich(n.id, n.vid); SHEETV = n.vid; }
-  else{ openDock(n.k); if(n.k === 'suche' && n.q){ $('#sq').value = n.q; $('#sq').oninput(); } }
+  else openDock(n.k);
   $('#sBody').scrollTop = n.y;
 }
 function openSheet(head, body){
@@ -1101,7 +1104,7 @@ function openDock(k){
   if(k !== 'anfrage') ansicht(k);
   if(k === 'du'){
     const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
-    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', l.length ? `<div class="sec"><div class="card">${l.map(j => jobHtml(j, true)).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>');
+    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(j => jobHtml(j, true)).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`);
   } else if(k === 'termine'){
     /* Vertragsfristen stehen schon in „Nächste 90 Tage“ – unten nur Erinnerungen und Vorgänge */
     const l = termineListe().filter(t => t.n <= 60 && !t.frist);
@@ -1125,31 +1128,74 @@ function openDock(k){
       `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
     $('#qSend').onclick = async e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; jobs.push({id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}); await speichern(); toast('Gesendet.'); openDock('claude'); };
   } else if(k === 'anfrage'){ openSpot();
-  } else if(k === 'suche'){
-    openSheet('<div><h2>Suche</h2></div>', `<input class="txt search" id="sq" placeholder="Anbieter, Nummer, Dokument …" autocomplete="off"><div id="sres"></div>`);
-    const run = () => { $('#sres').innerHTML = sucheHtml($('#sq').value); };
-    $('#sq').oninput = run; setTimeout(() => $('#sq').focus(), 50);
   }
 }
-/* Treffer in Vertraegen und Dokumenten (Suche und Wischfeld) */
-function sucheHtml(text, leer = true){
-  const w = text.toLowerCase().split(/\s+/).filter(Boolean);  if(!w.length) return '';
-      const hv = V.filter(v => w.every(x => [v.anbieter, v.art, v.nummer, v.kategorie, v.objekt, v.notiz, v.status].join(' ').toLowerCase().includes(x))).slice(0, 30);
-      const hf = (D.dateien || []).filter(f => w.every(x => f.p.toLowerCase().includes(x))).slice(0, 40);
-  if(!leer && !hv.length && !hf.length) return '';
-  return `<div class="sec"><h3>Verträge</h3><div class="card">${hv.map(v => `<div class="row" data-v="${esc(v.id)}"><b>${esc(v.anbieter)}</b><div class="m">${esc(v.art)}</div></div>`).join('') || '<div class="row m">–</div>'}</div></div><div class="sec"><h3>Dokumente</h3><div class="card files">${hf.map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.p.split('/').slice(-2, -1)[0] || '')}</span></a>`).join('') || '<div class="row m">–</div>'}</div></div>`;
+/* --- Suchindex: Vertraege (feldweise), Dokumente, Erinnerungen, Verlauf, Auftraege, Vergleiche. Wird beim Oeffnen des Feldes gebaut.
+   s = eigener Text (normalisiert), z = Vertragsname dazu (zaehlt nur uebergreifend), v = zugehoerige Vertraege --- */
+let INDEX = [];
+const norm = x => String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
+const normZ = x => { const n = norm(x), z = n.replace(/(\d)[\s.\/-]+(?=\d)/g, '$1'); return z === n ? n : n + ' ' + z; };
+function baueIndex(){
+  const ix = [], name = v => v ? norm(kurzName(v) + ' ' + v.anbieter + ' ' + (v.art || '')) : '';
+  const add = (g, titel, text, vs, x) => ix.push({g, titel: String(titel || ''), text: String(text || ''), s: normZ(titel + ' ' + (text || '')), z: vs.map(name).join(' '), v: vs.map(v => v.id), ...x});
+  V.forEach(v => {
+    const felder = [['Art', v.art], ['Nummer', v.nummer], ['Kategorie', v.kategorie], ['Inhaber', v.inhaber], ['Objekt', v.objekt], ['Status', v.status], ['Beginn', v.bd ? fmt(v.bd) : v.beginn], ['Mindestlaufzeit', v.mindestlaufzeit], ['Kündigungsfrist', v.kuendigungsfrist], ['Nächster Termin', v.naechsterTermin], ['Kosten', v.kosten != null ? eur(v.kosten) + ' / Monat' : ''], ['Notiz', v.notiz]].filter(f => f[1]).map(([k, t]) => ({k, t: String(t), s: normZ(k + ' ' + t)}));
+    ix.push({g: 'Verträge', titel: kurzName(v), text: '', s: norm(kurzName(v) + ' ' + v.anbieter) + ' ' + felder.map(f => f.s).join(' '), z: '', v: [v.id], felder});
+    (Array.isArray(v.verlauf) ? v.verlauf : []).slice().reverse().forEach(e => add('Verlauf', e.text, fmt(parseDate(e.datum)), [v], {wann: 1}));
+  });
+  const ord = V.filter(v => v.ordner).map(v => [String(v.ordner).replace(/\/$/, '') + '/', v]);
+  (D.dateien || []).forEach(f => add('Dokumente', f.n, f.p.split('/').slice(0, -1).join(' / '), ord.filter(o => f.p.startsWith(o[0])).map(o => o[1]), {p: f.p}));
+  reminders.filter(r => !r.done).forEach(r => { const v = vById(String(r.ref)); add('Erinnerungen', r.text, fmt(parseDate(r.datum)), v ? [v] : [], {wann: 1}); });
+  (D.vergleiche || []).forEach((c, i) => { if(!c.daten) return; add('Vergleiche', c.titel, (c.daten.angebote || []).map(a => [a.anbieter, a.tarif].filter(Boolean).join(' ')).join(', ') + ' ' + (c.daten.empfehlung || ''), V.filter(v => vergleicheZu(v).includes(c)), {cmp: i}); });
+  jobs.slice().sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).forEach(j => { const v = jobVertrag(j); add('Aufträge an Claude', j.titel, [j.ergebnis, j.text].filter(Boolean).join(' · '), v ? [v] : [], {job: 1}); });
+  INDEX = ix;
+}
+/* Textstelle rund um den ersten Treffer */
+function stelle(t, w){ const n = norm(t), i = Math.min(...w.map(x => n.indexOf(x)).filter(i => i >= 0)); if(!isFinite(i) || i < 50) return t.slice(0, 120) + (t.length > 120 ? ' …' : ''); return '… ' + t.slice(i - 30, i + 90) + (t.length > i + 90 ? ' …' : ''); }
+function sucheTreffer(text, ctx){
+  let w = norm(text).split(/\s+/).filter(Boolean); if(!w.length) return null;
+  if(w.length > 1 && w.every(x => /^[\d.\/-]+$/.test(x))) w = [w.join('')];   /* Nummer mit Leerzeichen getippt */
+  const punkte = e => { let p = 0, eigen = false; const t = norm(e.titel);
+    for(const x of w){ const i = e.s.indexOf(x); if(i < 0){ if(ctx || !e.z.includes(x)) return 0; p += 1; continue; }
+      eigen = true; p += i === 0 || /[^a-z0-9]/.test(e.s[i - 1]) ? 3 : 2; if(t.includes(x)) p += 4; if(t.startsWith(x)) p += 3; }
+    return eigen ? p : 0; };
+  return {w, l: INDEX.filter(e => !ctx || e.v.includes(ctx)).map(e => [punkte(e), e]).filter(x => x[0]).sort((a,b) => b[0] - a[0]).map(x => x[1])};
+}
+const SGRUPPEN = {'Verträge': 12, 'Erinnerungen': 6, 'Dokumente': 20, 'Verlauf': 6, 'Vergleiche': 5, 'Aufträge an Claude': 6};
+function sucheHtml(text, ctx){
+  const r = sucheTreffer(text, ctx); if(!r) return '';
+  const {w, l} = r, sek = (g, rows, n) => rows ? `<div class="sec"><h3>${g}${n ? ` (${n})` : ''}</h3><div class="card">${rows}</div></div>` : '';
+  const zeile = e => {
+    const vn = !ctx && e.v.length ? kurzName(vById(e.v[0])) : '', u = [];
+    if(e.felder){ const f = e.felder.find(f => w.some(x => norm(f.t).includes(x)) && f.k !== 'Art'); return `<div class="row" data-v="${esc(e.v[0])}"><b>${esc(e.titel)}</b><div class="m">${esc((vById(e.v[0]).art || ''))}</div>${f ? `<div class="m">${f.k}: ${esc(stelle(f.t, w))}</div>` : ''}</div>`; }
+    if(e.p) return `<div class="row" data-open="${esc(e.p)}"><b class="datei">${esc(e.titel)}</b><div class="m">${esc(e.p.split('/').slice(-3, -1).join(' / '))}</div></div>`;
+    if(e.wann) return `<div class="row"${e.v.length ? ` data-v="${esc(e.v[0])}"` : ''}><span class="m">${esc([e.text, vn].filter(Boolean).join(' · '))}</span><div>${esc(stelle(e.titel, w))}</div></div>`;
+    if(e.cmp != null) return `<div class="row" data-cmp="${e.cmp}" data-cv="${esc(e.v[0] || '')}"><b>${esc(e.titel)}</b>${vn ? `<div class="m">${esc(vn)}</div>` : ''}</div>`;
+    return `<div class="row" ${e.v.length ? `data-v="${esc(e.v[0])}"` : 'data-claude'}><b>${esc(e.titel)}</b><div class="m">${esc([vn, stelle(e.text, w)].filter(Boolean).join(' · '))}</div></div>`;
+  };
+  let h = '';
+  Object.entries(SGRUPPEN).forEach(([g, max]) => {
+    const t = l.filter(e => e.g === g); if(!t.length) return;
+    if(ctx && g === 'Verträge'){ h += sek('Vertragsdaten', t[0].felder.filter(f => w.some(x => f.s.includes(x))).map(f => `<div class="row"><span class="m">${f.k}</span><div>${esc(stelle(f.t, w))}</div></div>`).join('')); return; }
+    h += sek(g, t.slice(0, max).map(zeile).join(''), t.length > max ? `${max} von ${t.length}` : '');
+  });
+  return h;
 }
 /* --- Claude & Suche: ein Feld fuer beides. Tippen sucht sofort, der Pfeil schickt den Text als Auftrag an Claude.
-   Aus einem offenen Vertrag heraus ist dieser vorausgewaehlt. Nicht gesendeter Text bleibt stehen. --- */
+   Im offenen Vertrag: Anfrage und Suche gelten fuer diesen Vertrag, ohne Auswahl. Nicht gesendeter Text bleibt stehen. --- */
 let SHEETV = null, SPJOB = null;
+let SPCTX = null;
 function spotRes(){
   const t = $('#spText').value, q = t.trim(); $('#spSend').classList.toggle('leer', !q);
-  if(q){ $('#spRes').innerHTML = `<p class="hinweis">Pfeil antippen = an Claude senden</p>` + sucheHtml(t, false); return; }
-  const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).slice(0, 5);
-  $('#spRes').innerHTML = `<div class="sec"><h3>Claude arbeitet an</h3><div class="card">${offen.map(j => `<div class="row">${esc(j.titel)}${j.rueckfrage && !j.antwort ? ' <span class="tag t-du">Rückfrage</span>' : ''}</div>`).join('') || '<div class="row m">Nichts offen</div>'}<div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`;
+  if(!q){ $('#spRes').innerHTML = ''; return; }
+  const h = sucheHtml(t, SPCTX);
+  $('#spRes').innerHTML = `<p class="hinweis">${h ? 'Pfeil antippen = an Claude senden' : 'Keine Treffer. Mit dem Pfeil schickst du den Text an Claude.'}</p>` + h;
 }
 function openSpot(){
-  const ctx = $('#sheet').classList.contains('on') ? SHEETV : null;
+  const ctx = SPCTX = ($('#sheet').classList.contains('on') && vById(SHEETV)) ? SHEETV : null;
+  $('#spV').hidden = !!ctx; $('#spVn').textContent = ctx ? kurzName(vById(ctx)) : '';
+  $('#spText').placeholder = ctx ? 'In diesem Vertrag suchen oder Claude fragen …' : 'Suchen oder Claude fragen …';
+  baueIndex();
   const vs = V.slice().sort((a,b) => kurzName(a).localeCompare(kurzName(b), 'de'));
   $('#spV').innerHTML = '<option value="">Kein Vertrag</option>' + vs.map(v => `<option value="${esc(v.id)}"${v.id === ctx ? ' selected' : ''}>${esc(kurzName(v))}${v.art ? ' – ' + esc(String(v.art).slice(0, 40)) : ''}</option>`).join('');
   spotRes(); $('#spRes').scrollTop = 0; $('#spot').classList.add('on'); document.body.classList.add('spot-on');
@@ -1161,6 +1207,7 @@ $('#spZu').onclick = closeSpot;
 $('#spRes').addEventListener('click', e => {
   if(e.target.closest('[data-claude]')){ closeSpot(); merken(); openDock('claude'); return; }
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); SRC.open(o.dataset.open); return; }
+  const c = e.target.closest('[data-cmp]'); if(c){ const id = SPCTX || c.dataset.cv; closeSpot(); $('#spText').value = ''; merken(); openVergleich(+c.dataset.cmp, id); SHEETV = OFFENV = id || null; return; }
   const v = e.target.closest('[data-v]'); if(v){ closeSpot(); $('#spText').value = ''; merken(); openVertrag(v.dataset.v); }
 });
 $('#spSend').onclick = async () => {
@@ -1173,7 +1220,7 @@ $('#spSend').onclick = async () => {
   Object.assign(j, {titel: q.replace(/\s+/g, ' ').slice(0, 60), text: q + (v ? `\n\nGehört zum Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}` : ''), vertragId: v ? v.id : undefined, ts: Date.now()});
   const ok = await speichern(); b.disabled = false; if(ok === false) return;
   SPJOB = null; $('#spText').value = ''; closeSpot(); render();
-  toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Anfrage gesendet. Das Ergebnis findest du unter „Anfrage“.');
+  toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Anfrage gesendet. Das Ergebnis findest du unter „Für dich“ bei „Alle Aufträge“.');
 };
 /* Nach unten wischen: Startseite, Ordner und jedes Fenster, wenn der Inhalt ganz oben steht. Am Fensterkopf ziehen schliesst weiterhin. */
 (() => {
@@ -1203,6 +1250,7 @@ $('#spSend').onclick = async () => {
 
 $('#sBody').addEventListener('click', async e => {
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); SRC.open(o.dataset.open); return; }
+  if(e.target.closest('[data-claude]')){ merken(); openDock('claude'); return; }
   const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ merken(); openVergleich(+cm.dataset.cmp, OFFENV); SHEETV = OFFENV; return; }
   const rb = e.target.closest('[data-rem]');
   if(rb){
