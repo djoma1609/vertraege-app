@@ -56,7 +56,9 @@ a{ color:var(--blue); }
 /* Wie im Pultbuch: Die ganze Seite scrollt, nichts ist auf die sichtbare Hoehe festgelegt. So laeuft der Inhalt auf dem
    iPhone bis an den unteren Bildschirmrand. Das Dock schwebt darueber und liegt ausserhalb von #home (dessen transform wuerde es mitziehen). */
 html{ background:var(--bg2); }
-#home{ padding:calc(var(--sat) + 6px) 0 calc(var(--icon) + var(--sab) + 70px); }
+/* iOS legt oben eine unscharfe Glasflaeche ueber die Seite: Kopfzeile darunter beginnen lassen */
+.iosapp{ --glas:34px; }
+#home{ padding:calc(var(--sat) + 6px + var(--glas, 0px)) 0 calc(var(--icon) + var(--sab) + 70px); }
 .top{ display:grid; grid-template-columns:1fr auto; align-items:center; padding:4px 20px 12px; column-gap:10px; row-gap:6px; }
 .top h1{ margin:0; font-size:clamp(26px, 8vw, 32px); white-space:nowrap; font-weight:700; letter-spacing:-.6px; line-height:1.1; text-shadow:0 1px 6px rgba(0,0,0,.2); }
 .top .sub{ grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
@@ -101,6 +103,9 @@ html{ background:var(--bg2); }
 #dock .d-claude .ic{ background:linear-gradient(165deg,#a07bff,#5a3fd6); }
 #dock .d-claude .ic .i{ fill:currentColor; stroke-width:1.2; }
 #dock .d-suche .ic{ background:linear-gradient(165deg,#6fb8ff,#1468e0); }
+#dock .d-anfrage .ic{ background:linear-gradient(165deg,#ffb04a,#f0611e); }
+#dock .d-anfrage .ic .i{ transform:translate(-4%, 4%); }
+@media (max-width:699px){ #dock{ --icon:54px; } }
 #dock .d-termine .ic{ background:#fff; color:#1c1c1e; flex-direction:column; justify-content:flex-start; padding-top:calc(var(--icon) * .1); }
 .calic b{ display:block; color:#ff3b30; font-size:calc(var(--icon) * .17); font-weight:600; line-height:1; text-align:center; }
 .calic span{ display:block; font-size:calc(var(--icon) * .44); font-weight:300; line-height:1.05; text-align:center; letter-spacing:-1px; }
@@ -152,7 +157,7 @@ html{ background:var(--bg2); }
 .row .kv{ display:flex; justify-content:space-between; gap:10px; font-size:14px; margin-top:2px; } .row .kv span:first-child{ color:var(--muted); }
 .plus{ color:#1f7a35; font-weight:600; } .minus{ color:#c4261d; }
 [data-cmp]{ cursor:pointer; }
-textarea, input.txt{ width:100%; font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--text); }
+textarea, input.txt, select.txt{ width:100%; font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--text); }
 textarea{ min-height:80px; resize:vertical; }
 .kin{ width:120px; font:inherit; font-size:16px; text-align:right; border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:transparent; color:var(--text); }
 .row.kv:has(.kin){ align-items:center; }
@@ -561,6 +566,7 @@ const ICO = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   photo: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m21 15.5-5-5L6.5 20"/>',
+  send: '<path d="M21 3 10.5 13.5"/><path d="M21 3l-6.8 18-3.7-7.5L3 9.8z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
   doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M16.5 6.5l3 3M14 9l2 2"/>',
@@ -696,7 +702,7 @@ function render(){
   const du = duJobs().length, termine = termineListe().filter(t => t.n <= 14).length, claude = jobs.filter(j => !j.done && !(j.rueckfrage && !j.antwort)).length;
   const heute = new Date(), kal = `<div class="calic"><b>${heute.toLocaleDateString('de-DE', {weekday: 'short'})}</b><span>${heute.getDate()}</span></div>`;
   $('#dock').innerHTML = [
-    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['claude', ico('spark'), 'Claude', claude], ['suche', ico('search'), 'Suche', 0]
+    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['claude', ico('spark'), 'Claude', claude], ['suche', ico('search'), 'Suche', 0], ['anfrage', ico('send'), 'Anfrage', 0]
   ].map(([k, i, l, n]) => `<div class="app d-${k}" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${k === 'du' ? ' du' : ''}">${n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
   if(!render.intro && LAYOUT.items.length){ render.intro = true; const g = $('#grid'); [...g.children].forEach((el, i) => el.style.animationDelay = Math.min(i, 24) * 22 + 'ms'); g.classList.add('intro'); setTimeout(() => g.classList.remove('intro'), 1400); }
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
@@ -725,6 +731,7 @@ function closeFolder(){ OPENF = null; document.body.classList.remove('fol-on'); 
    kleiner als der Bildschirm), braucht das Dock keinen zusätzlichen Abstand für die Home-Leiste. */
 function appHoehe(){
   const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches, st = document.documentElement.style;
+  document.documentElement.classList.toggle('iosapp', !!navigator.standalone);
   const voll = innerHeight >= innerWidth ? screen.height : screen.width;
   /* Deckt die Seite die Statusleiste mit ab (oben > 0), zaehlt jede fehlende Hoehe; sonst gehen rund 60 Punkte fuer die Statusleiste ab */
   const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)';
@@ -1057,11 +1064,30 @@ function openDock(k){
     const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
     const zuletzt = jobs.filter(j => j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).slice(0, 15);
     openSheet('<div><h2>Claude</h2><div class="k">Aufträge – Claude arbeitet sie stündlich ab (7–22 Uhr)</div></div>',
-      `<div class="sec"><h3>Neuer Auftrag</h3><textarea id="qText" placeholder="z. B. Fristencheck, Alternativen für die Kfz-Versicherung …"></textarea><button class="btn" id="qSend">Senden</button></div>` +
+      `<div class="sec"><h3>Neuer Auftrag</h3><textarea id="qText" placeholder="z. B. Fristencheck, Alternativen für die Kfz-Versicherung …"></textarea><button class="btn" id="qSend">Anfrage senden</button></div>` +
       `<div class="sec"><h3>Offen (${offen.length})</h3><div class="card">${offen.map(j => jobHtml(j, true)).join('') || '<div class="row m">Keine</div>'}</div></div>` +
       `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
     $('#qSend').onclick = async e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; jobs.push({id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}); await speichern(); toast('Gesendet.'); openDock('claude'); };
+  } else if(k === 'anfrage'){
+    const vs = V.slice().sort((a,b) => kurzName(a).localeCompare(kurzName(b), 'de'));
+    openSheet('<div><h2>Anfrage an Claude</h2><div class="k">Wird stündlich bearbeitet (7–22 Uhr)</div></div>',
+      `<div class="sec"><h3>Was soll Claude tun?</h3><textarea id="anfText" style="min-height:150px" placeholder="z. B. Prüfe, ob ich den Vertrag schon kündigen kann …"></textarea></div>` +
+      `<div class="sec"><h3>Gehört zu (freiwillig)</h3><select class="txt" id="anfV"><option value="">Kein bestimmter Vertrag</option>${vs.map(v => `<option value="${esc(v.id)}">${esc(kurzName(v))} – ${esc(String(v.art || '').slice(0, 45))}</option>`).join('')}</select></div>` +
+      `<button class="btn" id="anfSend" style="width:100%;margin-top:18px;padding:13px">Anfrage senden</button>`);
+    let j = null;   /* bei einem Speicherfehler dieselbe Anfrage erneut senden, nicht doppelt anlegen */
+    $('#anfSend').onclick = async e => {
+      const b = e.currentTarget, q = $('#anfText').value.trim(), v = vById($('#anfV').value);
+      if(b.disabled) return; if(!q){ toast('Bitte zuerst etwas eintippen.'); $('#anfText').focus(); return; }
+      b.disabled = true; b.textContent = 'Wird gesendet …';
+      if(!j){ j = {id: Date.now(), am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App'}; jobs.push(j); }
+      else j = jobs.find(x => x.id === j.id) || j;
+      Object.assign(j, {titel: q.replace(/\s+/g, ' ').slice(0, 60), text: q + (v ? `\n\nGehört zum Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}` : ''), vertragId: v ? v.id : undefined, ts: Date.now()});
+      if(await speichern() === false){ b.disabled = false; b.textContent = 'Erneut senden'; return; }
+      closeSheet(); toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Anfrage gesendet. Das Ergebnis steht unter „Claude“.');
+    };
+    setTimeout(() => { const t = $('#anfText'); if(t) t.focus(); }, 350);
   } else if(k === 'suche'){
+
     openSheet('<div><h2>Suche</h2></div>', `<input class="txt search" id="sq" placeholder="Anbieter, Nummer, Dokument …" autocomplete="off"><div id="sres"></div>`);
     const run = () => {
       const w = $('#sq').value.toLowerCase().split(/\s+/).filter(Boolean); if(!w.length){ $('#sres').innerHTML = ''; return; }
