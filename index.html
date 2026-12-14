@@ -130,7 +130,9 @@ html{ background:var(--bg2); }
 @keyframes swap{ from{ opacity:0; transform:translateX(14px) } to{ opacity:1; transform:none } }
 .shead{ display:flex; align-items:center; gap:12px; padding:18px 16px 10px; border-bottom:1px solid var(--line); }
 .shead .ic{ --icon:48px; flex:0 0 auto; box-shadow:none; border:1px solid var(--line); }
-.shead h2{ margin:0; font-size:19px; }
+.shead h2{ margin:0; font-size:19px; line-height:1.2; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; hyphens:auto; }
+.shead .k .tag{ white-space:nowrap; margin:2px 0 0; }
+.shead > div:not(.ic){ min-width:0; }
 .shead .k{ font-size:13px; color:var(--muted); }
 .shead .zur{ flex:0 0 auto; width:38px; height:38px; margin:0 -4px 0 -6px; border-radius:50%; background:var(--line); color:var(--blue); display:grid; place-items:center; }
 .shead .zur .i{ width:22px; height:22px; stroke-width:2.6; margin-left:-2px; }
@@ -203,8 +205,7 @@ body.spot-on{ overflow:hidden; }
 .tile .m{ font-size:12px; color:var(--muted); }
 .sum{ font-size:14px; margin:8px 4px 0; }
 .recht{ font-size:12px; color:var(--muted); margin:8px 4px 0; }
-.h3row{ display:flex; align-items:center; justify-content:space-between; }
-.scmini{ display:inline-flex; align-items:center; gap:5px; background:var(--blue); color:#fff; font-size:13px; font-weight:600; padding:5px 11px; border-radius:14px; text-transform:none; letter-spacing:0; }
+.scmini{ flex:0 0 auto; margin-left:auto; white-space:nowrap; display:inline-flex; align-items:center; gap:5px; background:var(--blue); color:#fff; font-size:15px; font-weight:600; padding:8px 13px; border-radius:20px; }
 .scbtns{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 12px; }
 .scbig{ display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--card); border-radius:16px; padding:18px 8px 14px; cursor:pointer; }
 .scbig .rund{ width:54px; height:54px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; background:linear-gradient(165deg,#6fb8ff,#1468e0); }
@@ -800,13 +801,13 @@ function zurueck(){
   else openDock(n.k);
   $('#sBody').scrollTop = n.y;
 }
-function openSheet(head, body){
-
+/* rechts = eigener Knopf statt Fertig; dann gibt es links immer den Pfeil (ohne vorheriges Fenster schliesst er) */
+function openSheet(head, body, rechts){
   SHEETV = null;
   const offen = $('#sheet').classList.contains('on');
-  $('#sHead').innerHTML = (NAV.length ? '<button class="zur" id="sZur" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' : '') + head + '<button class="x" id="sClose">Fertig</button>'; $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
+  $('#sHead').innerHTML = (NAV.length || rechts ? '<button class="zur" id="sZur" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' : '') + head + (rechts || '<button class="x" id="sClose">Fertig</button>'); $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
   if(offen) for(const el of [$('#sHead'), $('#sBody')]){ el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }   /* Inhalt wechselt: sanft einblenden */
-  $('#home').style.setProperty('--scrollY', scrollY + 'px'); $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); $('#sClose').onclick = closeSheet;
+  $('#home').style.setProperty('--scrollY', scrollY + 'px'); $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); if($('#sClose')) $('#sClose').onclick = closeSheet;
   if($('#sZur')) $('#sZur').onclick = zurueck;
 }
 function closeSheet(){ NAV = []; VIEW = null; $('#sheet').classList.remove('on'); document.body.classList.remove('sheet-on'); render(); }
@@ -961,7 +962,7 @@ function openVertrag(id){
   const neuKeys = new Set(ungelesen(v));
   const vj = jobsZu(v).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
   const du = vj.filter(j => duAufgabe(j)), rest = vj.filter(j => !duAufgabe(j));
-  const facts = [['Art', v.art], ['Inhaber', v.inhaber], ['Objekt', v.objekt], ['Nummer', v.nummer], ['Status', v.status], ['Beginn', v.beginn], ['Kündigungsfrist', v.kuendigungsfrist], ['Nächster Termin', v.naechsterTermin], ['Kosten', v.kosten != null && v.kosten !== '' ? eur(Number(v.kosten)) + ' / Monat' : '']].filter(r => r[1]);
+  const facts = [['Anbieter', kurzName(v) === v.anbieter || !/[A-Za-z0-9]/.test(v.anbieter) ? '' : v.anbieter], ['Kategorie', v.kategorie], ['Art', v.art], ['Inhaber', v.inhaber], ['Objekt', v.objekt], ['Nummer', v.nummer], ['Status', v.status], ['Beginn', v.beginn], ['Kündigungsfrist', v.kuendigungsfrist], ['Nächster Termin', v.naechsterTermin], ['Kosten', v.kosten != null && v.kosten !== '' ? eur(Number(v.kosten)) + ' / Monat' : '']].filter(r => r[1]);
   const verlauf = (Array.isArray(v.verlauf) ? v.verlauf : []).slice().reverse();
   const rem = reminders.filter(r => String(r.ref) === v.id && !r.done);
   const files = (D.dateien || []).filter(f => v.ordner && f.p.startsWith(String(v.ordner).replace(/\/$/, '') + '/')).sort((a,b) => String(b.d).localeCompare(String(a.d)));
@@ -977,14 +978,8 @@ function openVertrag(id){
   const vgl = vergleicheZu(v);
   if(vgl.length) b += `<div class="sec"><h3>Vergleiche</h3><div class="card">${vgl.map(c => { const an = c.daten.angebote || [], cb = Math.max(0, ...an.map(a => num(a.cashback) || 0)); return `<div class="row" data-cmp="${D.vergleiche.indexOf(c)}"><b>${esc(c.titel)}</b>${cb > 0 ? ` <span class="tag t-cb">bis ${eur(cb)} Cashback</span>` : ''}<div class="m">${an.length} Angebote${c.daten.datum ? ' · ' + fmt(parseDate(c.daten.datum)) : ''}</div></div>`; }).join('')}</div></div>`;
   if(rest.length) b += `<div class="sec"><h3>Aufträge an Claude</h3><div class="card">${rest.map(j => jobHtml(j)).join('')}</div></div>`;
-  b += `<div class="sec"><h3>Claude fragen</h3><textarea id="qText" placeholder="z. B. Lohnt sich ein Wechsel? Was ist im Schadenfall versichert?"></textarea><button class="btn" id="qSend">Als Auftrag senden</button></div>`;
-  b += `<div class="sec"><h3 class="h3row">Dokumente (${files.length}) <button class="scmini" id="vScan">${ico('camera')} Scannen</button></h3><div class="card files">${files.slice(0, 200).map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.d)}</span></a>`).join('') || '<div class="row m">Keine Dateien</div>'}</div></div>`;
-  openSheet(`<div class="ic">${iconInner(v)}</div><div><h2>${esc(/[A-Za-z0-9]/.test(v.anbieter) ? v.anbieter : kurzName(v))}</h2><div class="k">${esc(v.kategorie)}${v.fd ? ' · ' + terminTag(v.fd) : ''}</div></div>`, b);
-  $('#qSend').onclick = async e => {
-    const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true;   /* kein Doppeltipp */
-    jobs.push({id: Date.now(), titel: 'Frage: ' + v.anbieter, text: `Frage zu meinem Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}:\n${q}\n\nKontext:\nStatus: ${v.status || '–'}\nUnterlagen: ${v.ordner || '–'}`, am: new Date().toLocaleDateString('de-DE'), done: false, vertragId: v.id, quelle: 'App', ts: Date.now()});
-    await speichern(); toast(MODE === 'vorschau' ? 'Vorschau: Auftrag nur hier gespeichert.' : 'Gesendet. Claude erledigt ihn beim nächsten Lauf.'); openVertrag(v.id);
-  };
+  b += `<div class="sec"><h3>Dokumente (${files.length})</h3><div class="card files">${files.slice(0, 200).map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.d)}</span></a>`).join('') || '<div class="row m">Keine Dateien</div>'}</div></div>`;
+  openSheet(`<div class="ic">${iconInner(v)}</div><div><h2>${esc(kurzName(v))}</h2><div class="k">${v.fd && !v.ende ? terminTag(v.fd) : esc(v.kategorie)}</div></div>`, b, `<button class="scmini" id="vScan" aria-label="Dokument scannen">${ico('camera')} Scan</button>`);
   $('#vScan').onclick = () => { merken(); openScan(v); };
   kibaBinden(v);
   alsGesehen(v); SHEETV = v.id;
