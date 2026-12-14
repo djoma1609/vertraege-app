@@ -9,8 +9,8 @@
 <meta name="theme-color" content="#1d2b44">
 <meta name="referrer" content="no-referrer">
 <!-- Sicherheit (Red-Team 09.12.2026, Muster K3): nur eigene Skripte, keine fremden Quellen für Code, Formulare oder Einbettungen.
-     connect-src erlaubt https:, weil Graph Downloads/Uploads auf wechselnde Microsoft-Hosts umleitet. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+     connect-src erlaubt blob: (Logos aus OneDrive aufbereiten) und https:, weil Graph Downloads/Uploads auf wechselnde Microsoft-Hosts umleitet. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Verträge</title>
 <script src="config.js"></script>
@@ -71,11 +71,11 @@ html{ background:var(--bg2); }
 .app{ display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; touch-action:manipulation; }
 .ic{ width:var(--icon); height:var(--icon); border-radius:calc(var(--icon) * .225); background:#fff; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.25); }
 .ic img{ width:76%; height:76%; object-fit:contain; border-radius:6px; }
+.ic img.kachel, .folder .ic .mini img.kachel{ width:100%; height:100%; border-radius:inherit; }
 .ic .ini{ width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:calc(var(--icon) * .36); color:#fff; letter-spacing:.5px; }
 .app .lbl{ font-size:11.5px; line-height:1.2; text-align:center; max-width:calc(var(--icon) + 18px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.5); }
 .app .lbl .tel{ opacity:.8; }
-.app.fremd .ic{ opacity:.8; }
-.app.ende .ic{ filter:grayscale(.85); opacity:.75; }
+.app.ende .ic{ filter:saturate(.45); }
 .badge{ position:absolute; top:-6px; right:-6px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--red); color:#fff; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.3); z-index:2; }
 .badge.du{ background:var(--orange); }
 .folder .ic{ background:var(--glass2); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:1fr; gap:3px; padding:7px; align-content:start; }
@@ -146,6 +146,7 @@ html{ background:var(--bg2); }
 .akt{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 .akt a, .akt button{ background:var(--blue); color:#fff; text-decoration:none; font-size:14px; font-weight:600; padding:8px 12px; border-radius:10px; }
 .akt .sec2{ background:var(--line); color:var(--text); }
+.row.weg .rt, .row.weg .tag{ text-decoration:line-through; opacity:.5; }
 .hinweis{ font-size:14px; color:var(--muted); margin-top:6px; }
 .t-cb{ background:#e3f0ff; color:#0a5bc4; } @media (prefers-color-scheme: dark){ .t-cb{ background:#12304f; color:#8cc4ff } }
 .row .kv{ display:flex; justify-content:space-between; gap:10px; font-size:14px; margin-top:2px; } .row .kv span:first-child{ color:var(--muted); }
@@ -429,7 +430,7 @@ async function ladeDaten(){
     fremd: !EIGENE.includes(String(v.inhaber || '').trim()), ende: /^(beendet|gekündigt)/i.test(String(v.status || '')), fd: fristOf(v), bd: parseDate(v.beginn),
     kosten: v.kosten === '' || v.kosten == null || isNaN(Number(v.kosten)) ? null : Number(v.kosten)}));
   LOGOS = {};
-  await Promise.all((D.logos || []).map(async l => { if(l.datei) LOGOS[l.muster.toLowerCase()] = {...l, url: await SRC.logo(l.datei)}; }));
+  await Promise.all((D.logos || []).map(async l => { if(l.datei) { const url = await SRC.logo(l.datei), k = url && (KACHEL[l.datei] ||= await logoKachel(url)); LOGOS[l.muster.toLowerCase()] = {...l, url: k || url, kachel: !!k}; } }));
   gesehenStart();
 }
 function fristOf(v){
@@ -512,6 +513,7 @@ async function speichern(){
     }
   }
   if(fehler.length) toast('Speichern fehlgeschlagen: ' + fehler.join(' · '));
+  return !fehler.length;
 }
 
 /* --- Zuordnung, Meldungen (rote Zahl), Aufgaben --- */
@@ -568,11 +570,39 @@ const ICO = {
 };
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
 const KAT_ICON = [['Miet','🏠'],['Vermiet','🏢'],['Wohnen','🏠'],['Finanz','💶'],['Arbeit','💼'],['Familie','👪'],['Versicher','🛡️'],['Energie','⚡'],['Telekom','📱'],['Fahrzeug','🚗']];
+const KACHEL = {};
+/* Logos einheitlich als quadratische Kachel: farbige Logos randlos, freigestellte oder weisse auf ihren Inhalt
+   zugeschnitten und gleich gross auf Weiss. Klappt das nicht, bleibt das Originalbild. */
+async function logoKachel(url){
+  try{
+    let src = url;
+    const b = await (await fetch(url)).blob();
+    if(/svg/.test(b.type)) src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+    const im = new Image(); im.src = src; await im.decode();
+    const w = im.naturalWidth, h = im.naturalHeight; if(!w || !h) return null;
+    const N = 160, mk = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
+    const t = mk(N), tx = t.getContext('2d', {willReadFrequently: true}); tx.drawImage(im, 0, 0, N, N);
+    const d = tx.getImageData(0, 0, N, N).data, px = (x, y) => { const i = (y * N + x) * 4; return [d[i], d[i+1], d[i+2], d[i+3]]; };
+    const weiss = p => p[0] > 244 && p[1] > 244 && p[2] > 244, e = 5, m = N >> 1;
+    const rand = [px(m, e), px(m, N - 1 - e), px(e, m), px(N - 1 - e, m)];
+    const S = 256, c = mk(S), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    const farbig = rand.every(p => p[3] > 240) && !rand.every(weiss) && Math.abs(w / h - 1) < .05;
+    if(farbig){ const p = rand[2]; x.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; x.fillRect(0, 0, S, S); x.drawImage(im, 0, 0, S, S); }
+    else{
+      let x0 = N, y0 = N, x1 = -1, y1 = -1;
+      for(let yy = 0; yy < N; yy++) for(let xx = 0; xx < N; xx++){ const p = px(xx, yy); if(p[3] > 24 && !weiss(p)){ x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy); } }
+      if(x1 < 0) return null;
+      const sx = x0 / N * w, sy = y0 / N * h, sw = (x1 - x0 + 1) / N * w, sh = (y1 - y0 + 1) / N * h, f = S * .74 / Math.max(sw, sh);
+      x.fillStyle = '#fff'; x.fillRect(0, 0, S, S); x.drawImage(im, sx, sy, sw, sh, (S - sw * f) / 2, (S - sh * f) / 2, sw * f, sh * f);
+    }
+    return await new Promise(ok => c.toBlob(o => ok(o ? URL.createObjectURL(o) : null), 'image/png'));
+  }catch(err){ return null; }
+}
 function iconInner(v){
   const a = anbieterInfo(v.anbieter), url = a && a.url;
   const i = initialen(v.anbieter), kat = (KAT_ICON.find(([k]) => String(v.kategorie || '').includes(k)) || [0, '📄'])[1];
-  const ini = `<span class="ini" style="background:${i === '?' ? '#8e8e93' : farbe(v.anbieter)}"${url ? ' hidden' : ''}>${esc(i === '?' ? kat : i)}</span>`;
-  return ini + (url ? `<img src="${esc(url)}" alt="" onerror="this.previousElementSibling.hidden=false;this.remove()">` : '');
+  const ini = `<span class="ini" style="background:${farbe(i === '?' ? String(v.kategorie || 'Vertrag') : v.anbieter)}"${url ? ' hidden' : ''}>${esc(i === '?' ? kat : i)}</span>`;
+  return ini + (url ? `<img${a.kachel ? ' class="kachel"' : ''} src="${esc(url)}" alt="" onerror="this.previousElementSibling.hidden=false;this.remove()">` : '');
 }
 
 /* =====================================================================
@@ -877,7 +907,7 @@ function openVertrag(id){
   b += kibaHtml(v);
   b += `<div class="sec"><h3>Vertrag</h3><div class="card">${facts.map(([k, x]) => `<div class="row kv"><span>${k}</span><span>${esc(x)}</span></div>`).join('')}${v.notiz ? `<div class="row">${esc(v.notiz)}</div>` : ''}${web ? `<div class="row"><a href="${esc(web)}" target="_blank" rel="noopener noreferrer">${a.login ? 'Zum Login' : 'Webseite'} ${esc(a.domain || '')} ↗</a></div>` : ''}</div></div>`;
   if(kb || kLink) b += `<div class="sec"><h3>Kündigung</h3><div class="card"><div class="row">${kb ? `${kbTag(kb)} <span>${esc(kbKurz(kb))}</span>` : ''}${kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : ''}${kb ? `<details class="mehr"><summary>Details</summary>${esc(kb.text)}</details>` : ''}</div></div><div class="recht">⚖ Keine Rechtsberatung</div></div>`;
-  if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row">${terminTag(parseDate(r.datum))} ${esc(r.text)}</div>`).join('')}</div></div>`;
+  if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row">${terminTag(parseDate(r.datum))} <span class="rt">${esc(r.text)}</span>${remKnopf(r)}</div>`).join('')}</div></div>`;
   if(verlauf.length) b += `<div class="sec"><h3>Verlauf</h3><div class="card">${verlauf.map(e => `<div class="row">${neuKeys.has(evKey(v, e)) ? '<span class="neu">neu</span>' : ''}<span class="m">${fmt(parseDate(e.datum))}</span><div>${esc(e.text)}</div></div>`).join('')}</div></div>`;
   const vgl = vergleicheZu(v);
   if(vgl.length) b += `<div class="sec"><h3>Vergleiche</h3><div class="card">${vgl.map(c => { const an = c.daten.angebote || [], cb = Math.max(0, ...an.map(a => num(a.cashback) || 0)); return `<div class="row" data-cmp="${D.vergleiche.indexOf(c)}"><b>${esc(c.titel)}</b>${cb > 0 ? ` <span class="tag t-cb">bis ${eur(cb)} Cashback</span>` : ''}<div class="m">${an.length} Angebote${c.daten.datum ? ' · ' + fmt(parseDate(c.daten.datum)) : ''}</div></div>`; }).join('')}</div></div>`;
@@ -995,11 +1025,13 @@ function renderScan(){
     }
   };
 }
+/* Erinnerung abhaken: bleibt bis zum Schliessen durchgestrichen stehen, Knopf wird zu Rueckgaengig */
+const remKnopf = r => `<div class="akt"><button class="sec2" data-rem="${esc(r.id)}">✓ Erledigt</button></div>`;
 function terminTag(d){ if(!d) return ''; const n = days(d); const c = n < 0 ? '' : n <= 14 ? 't-bad' : n <= 60 ? 't-warn' : ''; return `<span class="tag ${c}">${fmt(d)} · ${n < 0 ? 'vorbei' : n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen'}</span>`; }
 function termineListe(){
   const out = [];
   V.filter(v => v.fd && !v.fremd).forEach(v => out.push({d: v.fd, n: days(v.fd), text: `${kurzName(v)}: ${v.naechsterTermin || v.status}`, v, frist: true}));
-  reminders.filter(r => !r.done && parseDate(r.datum)).forEach(r => { const d = parseDate(r.datum); out.push({d, n: days(d), text: r.text, v: vById(String(r.ref))}); });
+  reminders.filter(r => !r.done && parseDate(r.datum)).forEach(r => { const d = parseDate(r.datum); out.push({d, n: days(d), text: r.text, rem: r, v: vById(String(r.ref))}); });
   (D.offen || []).filter(o => o.frist).forEach(o => { const d = parseDate(o.frist); if(d) out.push({d, n: days(d), text: o.titel}); });
   return out.filter(t => t.n >= -7).sort((a,b) => a.d - b.d);
 }
@@ -1020,7 +1052,7 @@ function openDock(k){
       <div class="sum">${alle.length ? `Zusammen <b>${eur(summe(eigene))}</b> pro Monat${fremde.length ? ` <span class="m">· + ${eur(summe(fremde))} fremd</span>` : ''}` : 'Nichts fällig ✓'}</div>
       ${ev.length ? `<div class="card" style="margin-top:8px">${ev.map(e => { const n = days(e.d), c = n <= 14 ? 't-bad' : n <= 30 ? 't-warn' : '';
         return `<div class="row r90" data-v="${esc(e.v.id)}"><div class="ic">${iconInner(e.v)}</div><div class="t"><b>${esc(kurzName(e.v))}</b><span class="m">${e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : 'Verlängerung'}${e.mon ? ' · monatlich kündbar' : ''}${e.v.fremd ? ' · fremd' : ''}</span></div><div style="text-align:right"><span class="tag ${c}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : fmt(e.d).slice(0, 6)}</span>${e.v.kosten != null ? `<div class="p">${eur(e.v.kosten)}</div>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
-    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => `<div class="row"${t.v ? ` data-v="${esc(t.v.id)}"` : ''}>${terminTag(t.d)}<div>${esc(t.text)}</div></div>`).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
+    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => `<div class="row"${t.v ? ` data-v="${esc(t.v.id)}"` : ''}>${terminTag(t.d)}<div class="rt">${esc(t.text)}</div>${t.rem ? remKnopf(t.rem) : ''}</div>`).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
   } else if(k === 'claude'){
     const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
     const zuletzt = jobs.filter(j => j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).slice(0, 15);
@@ -1044,6 +1076,16 @@ function openDock(k){
 $('#sBody').addEventListener('click', async e => {
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); SRC.open(o.dataset.open); return; }
   const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ openVergleich(+cm.dataset.cmp, OFFENV); return; }
+  const rb = e.target.closest('[data-rem]');
+  if(rb){
+    const r = reminders.find(x => String(x.id) === rb.dataset.rem); if(!r || rb.disabled) return;
+    const fertig = !r.done; rb.disabled = true;
+    Object.assign(r, {done: fertig, ts: Date.now(), erledigtAm: fertig ? new Date().toLocaleString('de-DE') : ''});
+    const ok = await speichern(); rb.disabled = false;
+    rb.closest('.row').classList.toggle('weg', fertig); rb.textContent = fertig ? 'Rückgängig' : '✓ Erledigt';
+    if(ok !== false) toast(fertig ? 'Erinnerung erledigt.' : 'Erinnerung wieder offen.');
+    return;
+  }
   const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ openVertrag(v.dataset.v); return; }
   const d = e.target.closest('[data-du]');
   if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); await speichern(); toast('Abgehakt.'); d.closest('.row').remove(); } return; }
