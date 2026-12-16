@@ -1021,7 +1021,8 @@ function laufText(j){
   if(WARTE.auftraege && WARTE.auftraege[j.id]) return 'Wird gesendet …';
   const l = LAUF || {}, alt = Date.now() - (l.ts || 0);
   if(l.status === 'arbeitet' && alt < 45 * 60e3 && (!(l.ids || []).length || l.ids.includes(String(j.id)))) return 'Claude arbeitet daran';
-  if(l.status === 'anmeldung' && l.ts > (j.ts || 0)) return 'Claude am PC anmelden, sonst stündlich';
+  if(l.status === 'anmeldung' && l.ts > (j.ts || 0)) return 'Wartet: Claude am PC anmelden';
+  if(l.status === 'fehler' && (l.ids || []).includes(String(j.id)) && l.ts > (j.ts || 0)) return 'Hat noch nicht geklappt';
   return Date.now() - (j.ts || 0) < 5 * 60e3 ? 'Gesendet, Claude startet gleich' : 'Wartet auf den PC';
 }
 async function nachsehen(){
