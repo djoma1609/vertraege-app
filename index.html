@@ -249,6 +249,13 @@ body.spot-on{ overflow:hidden; }
 .ze{ display:flex; align-items:center; gap:8px; min-width:0; padding:6px 10px 6px 7px; border-radius:14px; background:var(--glass); text-align:left; transition:transform .25s var(--spring); } .ze:active{ transform:scale(.96); }
 .ze .ic{ --icon:34px; flex:none; box-shadow:none; } .ze .ic > .i{ color:#1c1c1e; } .ze .zx{ flex:1; min-width:0; } .ze .z1{ display:flex; gap:6px; font-size:13px; font-weight:600; line-height:1.25; } .ze .z1 span:first-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ze .z2{ overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; } .ze .z1 span:first-child{ flex:1; } .ze .z1 .zp{ flex:none; font-weight:400; } .ze .z2{ font-size:12px; opacity:.85; line-height:1.3; }
 .edit #namen, .edit #zeit{ display:none; } #namen:empty, #zeit:empty{ display:none; }
+/* Kompakte Aufgabenzeile: Symbol, Anbieter, zwei Zeilen Text, Termin; Kreis rechts hakt ab */
+.az{ display:flex; gap:12px; align-items:center; cursor:pointer; } .az > .ic{ --icon:44px; flex:none; box-shadow:none; } .az > .ic > .i{ color:#1c1c1e; width:24px; height:24px; }
+.az .vt{ flex:1; min-width:0; padding:0; background:none; text-align:left; color:inherit; font-size:15px; line-height:1.35; } .az .vt b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .az .rt{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:14px; opacity:.85; }
+.az .dt{ display:block; font-size:12px; font-weight:600; margin-top:2px; color:var(--muted, #8e8e93); } .az .dt.rot{ color:#c4261d; } .az .dt.gelb{ color:#8a6100; }
+@media (prefers-color-scheme: dark){ .az .dt.rot{ color:#ff8d85; } .az .dt.gelb{ color:#ffc46b; } }
+.az .hk{ flex:none; width:44px; height:44px; margin-right:-8px; padding:0; background:none; display:flex; align-items:center; justify-content:center; } .az .hk::before{ content:""; box-sizing:border-box; width:26px; height:26px; border-radius:50%; border:2px solid #8e8e93; color:#fff; font-size:15px; font-weight:700; line-height:22px; text-align:center; transition:background .2s, border-color .2s; } .az .hk[aria-pressed="true"]::before{ content:"✓"; background:var(--green); border-color:var(--green); }
+.az .pf{ flex:none; width:28px; text-align:center; opacity:.5; font-size:20px; }
 /* Aufgabenfenster */
 .auf .at{ display:block; font-size:18px; line-height:1.3; margin:8px 0 2px; } .auf ol{ margin:10px 0 2px; padding-left:24px; } .auf li{ padding:5px 0 5px 4px; } .auf li::marker{ font-weight:700; color:var(--blue); }
 .row[data-aufg]{ cursor:pointer; } .row[data-aufg]:active{ background:var(--line); }
@@ -997,6 +1004,14 @@ function aktionenHtml(j){
   const hin = a.filter(x => x.typ === 'hinweis').map(x => `<div class="hinweis">${ico('bulb')}${esc(x.text)}</div>`).join('');
   return (btn ? `<div class="akt">${btn}</div>` : '') + hin;
 }
+/* k = Schluessel fuers Aufgabenfenster, haken = Attribut des Kreises (data-rem/data-du), leer = Pfeil */
+function aufgZeile({k, v, text, such, d, haken, neu}){
+  const a = v ? anbieterInfo(v.anbieter) : anbieterInfo(such || text), name = v ? kurzName(v) : a ? a.muster : 'Ohne Vertrag', n = d ? days(d) : null;
+  let s = String(text); for(const p of [name, a && a.muster]) if(p && s.toLowerCase().startsWith(p.toLowerCase() + ': ')){ s = s.slice(p.length + 2); break; }
+  const wann = n === null ? '' : `<span class="dt${n <= 3 ? ' rot' : n <= 14 ? ' gelb' : ''}">${fmt(d).slice(0, 6)} · ${n < 0 ? 'überfällig' : n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`}</span>`;
+  return `<div class="row az" data-aufg="${esc(k)}"><span class="ic">${iconAufg(v, such || text)}</span><button class="vt" data-aufg="${esc(k)}"><b>${neu ? '<span class="neu">neu</span>' : ''}${esc(name)}</b><span class="rt">${esc(s)}</span>${wann}</button>${haken ? `<button class="hk" ${haken} aria-pressed="false" aria-label="Erledigt: ${esc(s)}"></button>` : '<span class="pf" aria-hidden="true">›</span>'}</div>`;
+}
+const jobZeile = j => { const t = duAufgabe(j), d = parseDate(t); return aufgZeile({k: 'j:' + j.id, v: jobVertrag(j), text: t, such: j.titel + ' ' + t, d: d && d >= today ? d : null, haken: j.done ? `data-du="${esc(j.id)}"` : '', neu: j.done && !gesehen.has(jobKey(j))}); };
 function jobHtml(j, mitVertrag){
   const du = duAufgabe(j), v = jobVertrag(j);
   const tag = du ? `<span class="tag t-du">Du: ${esc(du)}</span>` : j.done ? `<span class="tag t-ok">erledigt ${esc(j.erledigtAm || '')}</span>` : `<span class="tag t-cl">Claude arbeitet daran</span>`;
@@ -1275,7 +1290,7 @@ function openDock(k){
   ansicht(k);
   if(k === 'du'){
     const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
-    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(j => jobHtml(j, true)).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`);
+    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(jobZeile).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`);
     klappKategorien('du');
   } else if(k === 'termine'){
     /* Vertragsfristen stehen schon in „Nächste 90 Tage“ – unten nur Erinnerungen und Vorgänge */
@@ -1290,7 +1305,7 @@ function openDock(k){
       <div class="sum">${alle.length ? `Zusammen <b>${eur(summe(eigene))}</b> pro Monat${fremde.length ? ` <span class="m">· + ${eur(summe(fremde))} fremd</span>` : ''}` : 'Nichts fällig ✓'}</div>
       ${ev.length ? `<div class="card" style="margin-top:8px">${ev.map(e => { const n = days(e.d), c = n <= 14 ? 't-bad' : n <= 30 ? 't-warn' : '';
         return `<div class="row r90" data-aufg="${esc(evKeyZ(e))}"><div class="ic">${iconInner(e.v)}</div><div class="t"><b>${esc(kurzName(e.v))}</b><span class="m">${evName(e)}${e.mon ? ' · monatlich kündbar' : ''}${e.v.fremd ? ' · fremd' : ''}</span></div><div style="text-align:right"><span class="tag ${c}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : fmt(e.d).slice(0, 6)}</span>${e.v.kosten != null ? `<div class="p">${eur(e.v.kosten)}</div>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
-    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => `<div class="row" data-aufg="${esc(t.rem ? 'r:' + t.rem.id : 'o:' + t.text)}">${terminTag(t.d)}<div class="rt">${esc(t.text)}</div>${t.rem ? remKnopf(t.rem) : `<div class="akt"><button data-aufg="${esc('o:' + t.text)}">Was ist zu tun?</button></div>`}</div>`).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
+    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => aufgZeile(t.rem ? {k: 'r:' + t.rem.id, v: t.v, text: t.text, d: t.d, haken: `data-rem="${esc(t.rem.id)}"`} : {k: 'o:' + t.text, v: vorgangVertrag((D.offen || []).find(o => o.titel === t.text) || {}), text: t.text, d: t.d})).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
     klappKategorien('termine', ['Nächste 90 Tage', 'Erinnerungen']);
   } else if(k === 'claude'){
     const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
@@ -1426,7 +1441,7 @@ $('#sBody').addEventListener('click', e => {
     const r = reminders.find(x => String(x.id) === rb.dataset.rem); if(!r) return;
     const fertig = !r.done;
     Object.assign(r, {done: fertig, ts: Date.now(), erledigtAm: fertig ? new Date().toLocaleString('de-DE') : ''});
-    rb.closest('.row').classList.toggle('weg', fertig); rb.textContent = fertig ? 'Rückgängig' : '✓ Erledigt';
+    rb.closest('.row').classList.toggle('weg', fertig); if(rb.matches('.hk')) rb.setAttribute('aria-pressed', fertig); else rb.textContent = fertig ? 'Rückgängig' : '✓ Erledigt';
     toast(fertig ? 'Erinnerung erledigt.' : 'Erinnerung wieder offen.'); sichern('erinnerungen', r);
     return;
   }
@@ -1434,6 +1449,9 @@ $('#sBody').addEventListener('click', e => {
   const au = e.target.closest('[data-aufg]'); if(au && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-aufg]'))){ merken(); openAufgabe(au.dataset.aufg); return; }
   const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ if(e.target.closest('button[data-v]') && NAV.length) zurueck(); else{ merken(); openVertrag(v.dataset.v); } return; }
   const d = e.target.closest('[data-du]');
+  if(d && d.matches('.hk')){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(!j) return;   /* Kreis: abhaken und wieder zuruecknehmen */
+    const f = !j.nutzerErledigt; Object.assign(j, {nutzerErledigt: f, nutzerErledigtAm: f ? new Date().toLocaleString('de-DE') : '', ts: Date.now()});
+    d.setAttribute('aria-pressed', f); d.closest('.row').classList.toggle('weg', f); sichern('auftraege', j); toast(f ? 'Abgehakt.' : 'Wieder offen.'); return; }
   if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); sichern('auftraege', j); toast('Abgehakt.'); if(VIEW && VIEW.k === 'aufgabe'){ zurueck(); return; } const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
   const a = e.target.closest('[data-antwbtn]');
   if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); sichern('auftraege', j); toast('Antwort gesendet.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
