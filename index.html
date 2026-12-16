@@ -240,6 +240,8 @@ body.spot-on{ overflow:hidden; }
 .klk .kt{ flex:none; } .klk .ks{ margin-left:auto; font-size:14px; font-weight:400; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .klk .kp{ flex:none; width:8px; height:8px; border-radius:50%; background:var(--red, #ff3b30); }
 .klk .kv2{ flex:none; width:18px; height:18px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .2s; }
+.sec.kl > .kb > textarea{ display:block; width:calc(100% - 28px); margin:12px 14px; } .sec.kl > .kb > .btn{ margin:0 14px 12px; }
+.sec.kl > .kb > .tiles{ padding:10px 10px 0; } .sec.kl .tile{ background:var(--sheet); } .sec.kl > .kb > .sum{ margin:8px 14px 12px; }
 .klk[aria-expanded="true"] .kv2{ transform:rotate(90deg); }
 .sec.kl > .kb{ border-top:1px solid var(--line); } .sec.kl > .kb[hidden]{ display:none; } .sec.kl .card{ border-radius:0; } .sec.kl .recht{ padding:8px 14px; margin:0; }
 .row > .klk.kj{ min-height:44px; padding:0; align-items:flex-start; } .kj .kh{ flex:1; } .kj .kv2{ margin-top:2px; }
@@ -910,6 +912,7 @@ function openVergleich(i, vid){
   if(vid) b += `<div class="akt"><button class="sec2" data-v="${esc(vid)}">‹ Zurück zum Vertrag</button></div>`;
   ansicht('vgl', i, vid);
   openSheet(`<div class="ic">${ico('search')}</div><div><h2>${esc(x.titel || c.titel)}</h2><div class="k">Vergleich${x.datum ? ' · ' + fmt(parseDate(x.datum)) : ''}</div></div>`, b);
+  klappKategorien('vgl', ['Aktuell', 'Empfehlung', 'Angebote', 'Nächste Schritte']);
 }
 /* --- Quartalsabrechnung (Fahrtkosten): Tage je Monat eintippen, Betrag sehen, je Quartal speichern --- */
 const KIBA_ID = 'Kinderbetreuung|Betreuungsvereinbarung';
@@ -970,24 +973,24 @@ function kibaBinden(v){
     toast(`${q} gespeichert: ${eur(betrag)} zu überweisen` + (MODE === 'vorschau' ? ' (Vorschau: nur hier).' : '.'));
   };
 }
-/* Kategorien im Vertragsfenster auf- und zuklappen; der Zustand wird je Kategorie auf dem Geraet gemerkt.
-   Ohne gemerkten Zustand ist nur "Für dich zu tun" offen. */
+/* Kategorien in den Fenstern auf- und zuklappen; der Zustand wird je Fenster und Kategorie auf dem Geraet gemerkt.
+   offen = Kategorien, die ohne gemerkten Zustand offen sind. */
 const KLPF = '<svg class="kv2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
-function klappKategorien(){
+function klappKategorien(fenster = '', offen = ['Für dich zu tun']){
   const st = LS.get('klapp', {}) || {};
   /* Neues immer oben: neue Eintraege zuerst in ihrer Kategorie; die Kategorien selbst behalten ihren Platz */
   const body = $('#sBody'), secs = [...body.querySelectorAll(':scope > .sec')], neuIn = x => !!x.querySelector('.neu');
   secs.forEach(s => s.querySelectorAll('.card').forEach(c => { const n = [...c.children].filter(neuIn); if(n.length) c.prepend(...n); }));
   $('#sBody').querySelectorAll('.sec').forEach(s => {
     const h = s.querySelector(':scope > h3'); if(!h) return;
-    const t = h.textContent.replace(/\s*\(\d+\)\s*$/, '').trim(), rest = [...s.children].filter(x => x !== h);
+    const t = h.textContent.replace(/\s*\(\d+\)\s*$/, '').trim(), tk = t.replace(/ · .*/, ''), key = (fenster ? fenster + ':' : '') + tk, rest = [...s.children].filter(x => x !== h);
     const rows = s.querySelectorAll('.card > .row:not(.m), .card.files > a').length, kv = [...s.querySelectorAll('.row.kv')].find(r => r.firstElementChild.textContent === 'Kosten');
-    const kurz = t === 'Vertrag' ? (kv ? kv.lastElementChild.textContent : '') : t === 'Kündigung' ? ((s.querySelector('.tag') || {}).textContent || '') : t === 'Quartal abrechnen' ? '' : String(rows);
-    const auf = t in st ? st[t] : t === 'Für dich zu tun';
+    const kurz = t === 'Vertrag' ? (kv ? kv.lastElementChild.textContent : '') : t === 'Kündigung' ? ((s.querySelector('.tag') || {}).textContent || '') : t === 'Aktuell' ? (s.textContent.match(/[\d.,]+\s€ \/ Monat/) || [''])[0] : ['Quartal abrechnen', 'Empfehlung', 'Neuer Auftrag'].includes(t) ? '' : String(rows);
+    const auf = key in st ? st[key] : offen.includes(tk);
     const b = document.createElement('div'); b.className = 'kb'; b.hidden = !auf; rest.forEach(x => b.append(x));
     h.innerHTML = `<button class="klk" aria-expanded="${auf}"><span class="kt">${esc(t)}</span>${b.querySelector('.neu') ? '<span class="kp" title="neu"></span>' : ''}<span class="ks">${esc(kurz)}</span>${KLPF}</button>`;
     s.classList.add('kl'); s.append(b);
-    h.firstChild.onclick = e => { const k = e.currentTarget, a = k.getAttribute('aria-expanded') !== 'true'; k.setAttribute('aria-expanded', a); b.hidden = !a; const x = LS.get('klapp', {}) || {}; x[t] = a; LS.set('klapp', x); };
+    h.firstChild.onclick = e => { const k = e.currentTarget, a = k.getAttribute('aria-expanded') !== 'true'; k.setAttribute('aria-expanded', a); b.hidden = !a; const x = LS.get('klapp', {}) || {}; x[key] = a; LS.set('klapp', x); };
   });
   /* einzelne Aufträge: Titel und Aufgabe sichtbar, der Rest auf Tipp */
   $('#sBody').querySelectorAll('.row[data-job]').forEach(r => {
@@ -1141,6 +1144,7 @@ function openDock(k){
   if(k === 'du'){
     const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
     openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(j => jobHtml(j, true)).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`);
+    klappKategorien('du');
   } else if(k === 'termine'){
     /* Vertragsfristen stehen schon in „Nächste 90 Tage“ – unten nur Erinnerungen und Vorgänge */
     const l = termineListe().filter(t => t.n <= 60 && !t.frist);
@@ -1155,6 +1159,7 @@ function openDock(k){
       ${ev.length ? `<div class="card" style="margin-top:8px">${ev.map(e => { const n = days(e.d), c = n <= 14 ? 't-bad' : n <= 30 ? 't-warn' : '';
         return `<div class="row r90" data-v="${esc(e.v.id)}"><div class="ic">${iconInner(e.v)}</div><div class="t"><b>${esc(kurzName(e.v))}</b><span class="m">${e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : 'Verlängerung'}${e.mon ? ' · monatlich kündbar' : ''}${e.v.fremd ? ' · fremd' : ''}</span></div><div style="text-align:right"><span class="tag ${c}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : fmt(e.d).slice(0, 6)}</span>${e.v.kosten != null ? `<div class="p">${eur(e.v.kosten)}</div>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
     openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => `<div class="row"${t.v ? ` data-v="${esc(t.v.id)}"` : ''}>${terminTag(t.d)}<div class="rt">${esc(t.text)}</div>${t.rem ? remKnopf(t.rem) : ''}</div>`).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
+    klappKategorien('termine', ['Nächste 90 Tage', 'Erinnerungen']);
   } else if(k === 'claude'){
     const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
     const zuletzt = jobs.filter(j => j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).slice(0, 15);
@@ -1162,6 +1167,7 @@ function openDock(k){
       `<div class="sec"><h3>Neuer Auftrag</h3><textarea id="qText" placeholder="z. B. Fristencheck, Alternativen für die Kfz-Versicherung …"></textarea><button class="btn" id="qSend">Anfrage senden</button></div>` +
       `<div class="sec"><h3>Offen (${offen.length})</h3><div class="card">${offen.map(j => jobHtml(j, true)).join('') || '<div class="row m">Keine</div>'}</div></div>` +
       `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
+    klappKategorien('claude', ['Neuer Auftrag', 'Offen']);
     $('#qSend').onclick = async e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; jobs.push({id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}); await speichern(); toast('Gesendet.'); openDock('claude'); };
   } else if(k === 'anfrage'){ openSpot();
   }
