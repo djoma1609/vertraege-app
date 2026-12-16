@@ -636,7 +636,10 @@ const badgeOf = v => ungelesen(v).length;
 const duOf = v => jobsZu(v).filter(j => duAufgabe(j)).length;
 
 /* --- Logos --- */
-const anbieterInfo = name => { const n = String(name || '').toLowerCase(); return Object.values(LOGOS).find(x => n.includes(String(x.muster).toLowerCase())) || (D.logos || []).find(x => x.muster && n.includes(String(x.muster).toLowerCase())) || null; };
+/* Passen mehrere Logos (z. B. Marke und Mutterfirma in Klammern), gilt das zuerst genannte, bei Gleichstand das laengere Muster - nie die Ladereihenfolge */
+const anbieterInfo = name => { const n = String(name || '').toLowerCase(), pos = x => n.indexOf(String(x.muster).toLowerCase());
+  const l = (D.logos || []).filter(x => x.muster && pos(x) >= 0).sort((a, b) => pos(a) - pos(b) || b.muster.length - a.muster.length)[0];
+  return l ? LOGOS[l.muster.toLowerCase()] || l : null; };
 function initialen(name){
   const w = String(name || '').replace(/\(.*?\)/g, '').replace(/['’]/g, '').replace(/[^A-Za-zÄÖÜäöüß0-9]+/g, ' ').trim().split(' ').filter(Boolean);
   if(!w.length) return '?';
