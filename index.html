@@ -232,6 +232,18 @@ body.spot-on{ overflow:hidden; }
 .r90 .p{ font-weight:600; white-space:nowrap; font-size:14px; }
 #editbar{ display:none; }
 .edit #editbar{ display:flex; }
+/* Klappbare Kategorien im Vertragsfenster */
+.sec.kl{ margin-top:10px; background:var(--card); border-radius:12px; overflow:hidden; }
+.sec.kl > h3{ margin:0; font-size:16px; text-transform:none; letter-spacing:0; color:var(--text); }
+.klk{ all:unset; box-sizing:border-box; display:flex; align-items:center; gap:8px; width:100%; min-height:48px; padding:8px 14px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.klk:focus-visible{ outline:2px solid var(--blue); outline-offset:-2px; border-radius:12px; }
+.klk .kt{ flex:none; } .klk .ks{ margin-left:auto; font-size:14px; font-weight:400; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.klk .kp{ flex:none; width:8px; height:8px; border-radius:50%; background:var(--red, #ff3b30); }
+.klk .kv2{ flex:none; width:18px; height:18px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .2s; }
+.klk[aria-expanded="true"] .kv2{ transform:rotate(90deg); }
+.sec.kl > .kb{ border-top:1px solid var(--line); } .sec.kl > .kb[hidden]{ display:none; } .sec.kl .card{ border-radius:0; } .sec.kl .recht{ padding:8px 14px; margin:0; }
+.row > .klk.kj{ min-height:44px; padding:0; align-items:flex-start; } .kj .kh{ flex:1; } .kj .kv2{ margin-top:2px; }
+@media (prefers-reduced-motion: reduce){ .klk .kv2{ transition:none; } }
 </style>
 </head>
 <body>
@@ -856,7 +868,7 @@ function jobHtml(j, mitVertrag){
   const du = duAufgabe(j), v = jobVertrag(j);
   const tag = du ? `<span class="tag t-du">Du: ${esc(du)}</span>` : j.done ? `<span class="tag t-ok">erledigt ${esc(j.erledigtAm || '')}</span>` : `<span class="tag t-cl">Claude arbeitet daran</span>`;
   const neu = j.done && !gesehen.has(jobKey(j)) ? '<span class="neu">neu</span>' : '';
-  let h = `<div class="row">${neu}<b>${esc(j.titel)}</b>${mitVertrag && v ? ` <span class="m">· ${esc(kurzName(v))}</span>` : ''}<div>${tag}</div>`;
+  let h = `<div class="row" data-job="${esc(j.id)}"><div class="jk">${neu}<b>${esc(j.titel)}</b>${mitVertrag && v ? ` <span class="m">· ${esc(kurzName(v))}</span>` : ''}<div>${tag}</div></div><div class="jd">`;
   if(j.ergebnis) h += `<div style="margin-top:4px">${esc(j.ergebnis)}</div>`;
   if(!j.done && j.rueckfrage){
     h += `<div style="margin-top:6px"><b>Rückfrage:</b> ${esc(j.rueckfrage)}</div>`;
@@ -864,7 +876,7 @@ function jobHtml(j, mitVertrag){
   }
   h += aktionenHtml(j);
   if(du && j.done) h += `<div class="akt"><button class="sec2" data-du="${esc(j.id)}">✓ Habe ich erledigt</button></div>`;
-  return h + '</div>';
+  return h + '</div></div>';
 }
 /* --- Vergleiche (JSON aus den Vertragsordnern, über daten.js) inkl. Cashback --- */
 function vergleicheZu(v){
@@ -958,6 +970,34 @@ function kibaBinden(v){
     toast(`${q} gespeichert: ${eur(betrag)} zu überweisen` + (MODE === 'vorschau' ? ' (Vorschau: nur hier).' : '.'));
   };
 }
+/* Kategorien im Vertragsfenster auf- und zuklappen; der Zustand wird je Kategorie auf dem Geraet gemerkt.
+   Ohne gemerkten Zustand ist nur "Für dich zu tun" offen. */
+const KLPF = '<svg class="kv2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+function klappKategorien(){
+  const st = LS.get('klapp', {}) || {};
+  /* Neues immer oben: neue Eintraege zuerst in ihrer Karte, Kategorien mit Neuem direkt unter "Für dich zu tun" */
+  const body = $('#sBody'), secs = [...body.querySelectorAll(':scope > .sec')], neuIn = x => !!x.querySelector('.neu');
+  secs.forEach(s => s.querySelectorAll('.card').forEach(c => { const n = [...c.children].filter(neuIn); if(n.length) c.prepend(...n); }));
+  const duS = secs.find(s => { const h = s.querySelector(':scope > h3'); return h && h.textContent.trim() === 'Für dich zu tun'; }), nS = secs.filter(s => s !== duS && neuIn(s));
+  if(duS) duS.after(...nS); else body.prepend(...nS);
+  $('#sBody').querySelectorAll('.sec').forEach(s => {
+    const h = s.querySelector(':scope > h3'); if(!h) return;
+    const t = h.textContent.replace(/\s*\(\d+\)\s*$/, '').trim(), rest = [...s.children].filter(x => x !== h);
+    const rows = s.querySelectorAll('.card > .row:not(.m), .card.files > a').length, kv = [...s.querySelectorAll('.row.kv')].find(r => r.firstElementChild.textContent === 'Kosten');
+    const kurz = t === 'Vertrag' ? (kv ? kv.lastElementChild.textContent : '') : t === 'Kündigung' ? ((s.querySelector('.tag') || {}).textContent || '') : t === 'Quartal abrechnen' ? '' : String(rows);
+    const auf = t in st ? st[t] : t === 'Für dich zu tun';
+    const b = document.createElement('div'); b.className = 'kb'; b.hidden = !auf; rest.forEach(x => b.append(x));
+    h.innerHTML = `<button class="klk" aria-expanded="${auf}"><span class="kt">${esc(t)}</span>${b.querySelector('.neu') ? '<span class="kp" title="neu"></span>' : ''}<span class="ks">${esc(kurz)}</span>${KLPF}</button>`;
+    s.classList.add('kl'); s.append(b);
+    h.firstChild.onclick = e => { const k = e.currentTarget, a = k.getAttribute('aria-expanded') !== 'true'; k.setAttribute('aria-expanded', a); b.hidden = !a; const x = LS.get('klapp', {}) || {}; x[t] = a; LS.set('klapp', x); };
+  });
+  /* einzelne Aufträge: Titel und Aufgabe sichtbar, der Rest auf Tipp */
+  $('#sBody').querySelectorAll('.row[data-job]').forEach(r => {
+    const k = r.querySelector(':scope > .jk'), d = r.querySelector(':scope > .jd'); if(!k || !d || !d.childNodes.length || d.querySelector('textarea')) return;
+    const b = document.createElement('button'); b.className = 'klk kj'; b.setAttribute('aria-expanded', 'false'); b.innerHTML = `<span class="kh">${k.innerHTML}</span>${KLPF}`;
+    k.replaceWith(b); d.hidden = true; b.onclick = () => { d.hidden = !d.hidden; b.setAttribute('aria-expanded', String(!d.hidden)); };
+  });
+}
 let OFFENV = null;
 function openVertrag(id){
   const v = vById(id); if(!v) return; OFFENV = v.id; ansicht('vertrag', v.id);
@@ -984,6 +1024,7 @@ function openVertrag(id){
   openSheet(`<div class="ic">${iconInner(v)}</div><div><h2>${esc(kurzName(v))}</h2><div class="k">${v.fd && !v.ende ? terminTag(v.fd) : esc(v.kategorie)}</div></div>`, b, `<button class="scmini" id="vScan" aria-label="Dokument scannen">${ico('camera')} Scan</button>`);
   $('#vScan').onclick = () => { merken(); openScan(v); };
   kibaBinden(v);
+  klappKategorien();
   alsGesehen(v); SHEETV = v.id;
 }
 
@@ -1261,7 +1302,7 @@ $('#sBody').addEventListener('click', async e => {
   }
   const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ if(e.target.closest('button[data-v]') && NAV.length) zurueck(); else{ merken(); openVertrag(v.dataset.v); } return; }
   const d = e.target.closest('[data-du]');
-  if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); await speichern(); toast('Abgehakt.'); d.closest('.row').remove(); } return; }
+  if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); await speichern(); toast('Abgehakt.'); const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
   const a = e.target.closest('[data-antwbtn]');
   if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); await speichern(); toast('Antwort gesendet.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
 });
