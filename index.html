@@ -502,6 +502,7 @@ async function ladeDaten(){
     const [a, e, r, v, k] = await Promise.all(['auftraege', 'erinnerungen', 'erledigt', 'vertraege', 'kinderbetreuung'].map(n => SRC.json('cockpit/' + n + '.json')));
     kiba = mergeById(Array.isArray(k) ? k : [], D.kinderbetreuung || []);
     jobs = mergeById(a || [], D.auftraege); reminders = mergeById(e || [], D.erinnerungen); erledigt = mergeById(r || [], D.erledigt);
+    LAUF = await SRC.json('cockpit/lauf.json').catch(() => null);
     if(Array.isArray(v)) D.vertraege = v;   /* vertraege.json ist aktueller als daten.js */
     for(const n of Object.keys(WARTE)) if(DATEI[n]) DATEI[n][1](mergeById(Object.values(WARTE[n]), DATEI[n][0]()));   /* noch nicht gespeicherte Aenderungen behalten */
   }
@@ -1012,9 +1013,35 @@ function aufgZeile({k, v, text, such, d, haken, neu}){
   return `<div class="row az" data-aufg="${esc(k)}"><span class="ic">${iconAufg(v, such || text)}</span><button class="vt" data-aufg="${esc(k)}"><b>${neu ? '<span class="neu">neu</span>' : ''}${esc(name)}</b><span class="rt">${esc(s)}</span>${wann}</button>${haken ? `<button class="hk" ${haken} aria-pressed="false" aria-label="Erledigt: ${esc(s)}"></button>` : '<span class="pf" aria-hidden="true">›</span>'}</div>`;
 }
 const jobZeile = j => { const t = duAufgabe(j), d = parseDate(t); return aufgZeile({k: 'j:' + j.id, v: jobVertrag(j), text: t, such: j.titel + ' ' + t, d: d && d >= today ? d : null, haken: j.done ? `data-du="${esc(j.id)}"` : '', neu: j.done && !gesehen.has(jobKey(j))}); };
+/* Stand der Bearbeitung (16.12.2026): Der Waechter am PC startet Claude nach jedem Versand und schreibt cockpit/lauf.json.
+   Solange ein frischer Auftrag offen ist, sieht die App alle 20 s nach und holt das Ergebnis von selbst. */
+let LAUF = null, FRAGT = false;
+const beiClaude = j => !j.done && (!j.rueckfrage || j.antwort), frisch = j => beiClaude(j) && Date.now() - (j.ts || 0) < 60 * 60e3;
+function laufText(j){
+  if(WARTE.auftraege && WARTE.auftraege[j.id]) return 'Wird gesendet …';
+  const l = LAUF || {}, alt = Date.now() - (l.ts || 0);
+  if(l.status === 'arbeitet' && alt < 45 * 60e3 && (!(l.ids || []).length || l.ids.includes(String(j.id)))) return 'Claude arbeitet daran';
+  if(l.status === 'anmeldung' && l.ts > (j.ts || 0)) return 'Claude am PC anmelden, sonst stündlich';
+  return Date.now() - (j.ts || 0) < 5 * 60e3 ? 'Gesendet, Claude startet gleich' : 'Wartet auf den PC';
+}
+async function nachsehen(){
+  if(FRAGT || MODE !== 'onedrive' || document.visibilityState !== 'visible' || !jobs.some(frisch) || wartend()) return;
+  FRAGT = true;
+  try{
+    const vorher = new Map(jobs.filter(beiClaude).map(j => [String(j.id), j])), stand = JSON.stringify(LAUF);
+    const [a, l] = await Promise.all([SRC.json('cockpit/auftraege.json'), SRC.json('cockpit/lauf.json')]);
+    if(!Array.isArray(a)) return;
+    jobs = mergeById(jobs, a); LAUF = l;
+    const fertig = jobs.filter(j => vorher.has(String(j.id)) && !beiClaude(j));
+    if(fertig.length){ start.last = Date.now(); await start(); toast(fertig[0].done ? 'Claude ist fertig: ' + fertig[0].titel : 'Claude hat eine Rückfrage: ' + fertig[0].titel); }
+    if((fertig.length || JSON.stringify(LAUF) !== stand) && VIEW && VIEW.k === 'claude' && ![...document.querySelectorAll('#sBody textarea')].some(x => x.value.trim() || x === document.activeElement)){
+      const y = $('#sBody').scrollTop; openDock('claude'); $('#sBody').scrollTop = y; }
+  }catch(e){ /* kein Netz: beim naechsten Mal */ }finally{ FRAGT = false; }
+}
+setInterval(nachsehen, 20e3);
 function jobHtml(j, mitVertrag){
   const du = duAufgabe(j), v = jobVertrag(j);
-  const tag = du ? `<span class="tag t-du">Du: ${esc(du)}</span>` : j.done ? `<span class="tag t-ok">erledigt ${esc(j.erledigtAm || '')}</span>` : `<span class="tag t-cl">Claude arbeitet daran</span>`;
+  const tag = du ? `<span class="tag t-du">Du: ${esc(du)}</span>` : j.done ? `<span class="tag t-ok">erledigt ${esc(j.erledigtAm || '')}</span>` : `<span class="tag t-cl">${esc(laufText(j))}</span>`;
   const neu = j.done && !gesehen.has(jobKey(j)) ? '<span class="neu">neu</span>' : '';
   let h = `<div class="row" data-job="${esc(j.id)}"><div class="jk">${neu}<b>${esc(j.titel)}</b>${mitVertrag && v ? ` <span class="m">· ${esc(kurzName(v))}</span>` : ''}<div>${tag}</div></div><div class="jd">`;
   if(j.ergebnis) h += `<div style="margin-top:4px">${esc(j.ergebnis)}</div>`;
@@ -1310,12 +1337,12 @@ function openDock(k){
   } else if(k === 'claude'){
     const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
     const zuletzt = jobs.filter(j => j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).slice(0, 15);
-    openSheet('<div><h2>Claude</h2><div class="k">Aufträge – Claude arbeitet sie stündlich ab (7–22 Uhr)</div></div>',
+    openSheet('<div><h2>Claude</h2><div class="k">Startet von selbst, wenn dein PC an ist</div></div>',
       `<div class="sec"><h3>Neuer Auftrag</h3><textarea id="qText" placeholder="z. B. Fristencheck, Alternativen für die Kfz-Versicherung …"></textarea><button class="btn" id="qSend">Anfrage senden</button></div>` +
       `<div class="sec"><h3>Offen (${offen.length})</h3><div class="card">${offen.map(j => jobHtml(j, true)).join('') || '<div class="row m">Keine</div>'}</div></div>` +
       `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
     klappKategorien('claude', ['Neuer Auftrag', 'Offen']);
-    $('#qSend').onclick = e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; const j = {id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}; jobs.push(j); sichern('auftraege', j); toast('Gesendet.'); openDock('claude'); };
+    $('#qSend').onclick = e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; const j = {id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}; jobs.push(j); sichern('auftraege', j); toast('Gesendet. Claude startet gleich.'); openDock('claude'); };
   }
 }
 /* --- Suchindex: Vertraege (feldweise), Dokumente, Erinnerungen, Verlauf, Auftraege, Vergleiche. Wird beim Oeffnen des Feldes gebaut.
@@ -1404,7 +1431,7 @@ $('#spSend').onclick = () => {
   const j = {id: Date.now(), am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App'}; jobs.push(j);
   Object.assign(j, {titel: q.replace(/\s+/g, ' ').slice(0, 60), text: q + (v ? `\n\nGehört zum Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}` : ''), vertragId: v ? v.id : undefined, ts: Date.now()});
   sichern('auftraege', j); $('#spText').value = ''; closeSpot(); render();
-  toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Anfrage gesendet. Das Ergebnis findest du unter „Für dich“ bei „Alle Aufträge“.');
+  toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Gesendet, Claude startet gleich. Das Ergebnis findest du unter „Für dich“ bei „Alle Aufträge“.');
 };
 /* Nach unten wischen: Startseite, Ordner und jedes Fenster, wenn der Inhalt ganz oben steht. Am Fensterkopf ziehen schliesst weiterhin. */
 (() => {
@@ -1454,7 +1481,7 @@ $('#sBody').addEventListener('click', e => {
     d.setAttribute('aria-pressed', f); d.closest('.row').classList.toggle('weg', f); sichern('auftraege', j); toast(f ? 'Abgehakt.' : 'Wieder offen.'); return; }
   if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); sichern('auftraege', j); toast('Abgehakt.'); if(VIEW && VIEW.k === 'aufgabe'){ zurueck(); return; } const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
   const a = e.target.closest('[data-antwbtn]');
-  if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); sichern('auftraege', j); toast('Antwort gesendet.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
+  if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); sichern('auftraege', j); toast('Antwort gesendet. Claude startet gleich.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
 });
 /* Unbekannte Adresse (Befund 2): erst nach Rückfrage öffnen */
 document.addEventListener('click', e => {
