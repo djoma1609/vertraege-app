@@ -975,11 +975,9 @@ function kibaBinden(v){
 const KLPF = '<svg class="kv2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 function klappKategorien(){
   const st = LS.get('klapp', {}) || {};
-  /* Neues immer oben: neue Eintraege zuerst in ihrer Karte, Kategorien mit Neuem direkt unter "Für dich zu tun" */
+  /* Neues immer oben: neue Eintraege zuerst in ihrer Kategorie; die Kategorien selbst behalten ihren Platz */
   const body = $('#sBody'), secs = [...body.querySelectorAll(':scope > .sec')], neuIn = x => !!x.querySelector('.neu');
   secs.forEach(s => s.querySelectorAll('.card').forEach(c => { const n = [...c.children].filter(neuIn); if(n.length) c.prepend(...n); }));
-  const duS = secs.find(s => { const h = s.querySelector(':scope > h3'); return h && h.textContent.trim() === 'Für dich zu tun'; }), nS = secs.filter(s => s !== duS && neuIn(s));
-  if(duS) duS.after(...nS); else body.prepend(...nS);
   $('#sBody').querySelectorAll('.sec').forEach(s => {
     const h = s.querySelector(':scope > h3'); if(!h) return;
     const t = h.textContent.replace(/\s*\(\d+\)\s*$/, '').trim(), rest = [...s.children].filter(x => x !== h);
@@ -1005,7 +1003,7 @@ function openVertrag(id){
   const vj = jobsZu(v).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
   const du = vj.filter(j => duAufgabe(j)), rest = vj.filter(j => !duAufgabe(j));
   const facts = [['Anbieter', kurzName(v) === v.anbieter || !/[A-Za-z0-9]/.test(v.anbieter) ? '' : v.anbieter], ['Kategorie', v.kategorie], ['Art', v.art], ['Inhaber', v.inhaber], ['Objekt', v.objekt], ['Nummer', v.nummer], ['Status', v.status], ['Beginn', v.beginn], ['Kündigungsfrist', v.kuendigungsfrist], ['Nächster Termin', v.naechsterTermin], ['Kosten', v.kosten != null && v.kosten !== '' ? eur(Number(v.kosten)) + ' / Monat' : '']].filter(r => r[1]);
-  const verlauf = (Array.isArray(v.verlauf) ? v.verlauf : []).slice().reverse();
+  const verlauf = (Array.isArray(v.verlauf) ? v.verlauf : []).slice().reverse().sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));
   const rem = reminders.filter(r => String(r.ref) === v.id && !r.done);
   const files = (D.dateien || []).filter(f => v.ordner && f.p.startsWith(String(v.ordner).replace(/\/$/, '') + '/')).sort((a,b) => String(b.d).localeCompare(String(a.d)));
   const a = anbieterInfo(v.anbieter), web = a && (safeUrl(a.login) || (a.domain ? 'https://www.' + a.domain + '/' : ''));
@@ -1017,7 +1015,7 @@ function openVertrag(id){
   if(kb || kLink) b += `<div class="sec"><h3>Kündigung</h3><div class="card"><div class="row">${kb ? `${kbTag(kb)} <span>${esc(kbKurz(kb))}</span>` : ''}${kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : ''}${kb ? `<details class="mehr"><summary>Details</summary>${esc(kb.text)}</details>` : ''}</div></div><div class="recht">⚖ Keine Rechtsberatung</div></div>`;
   if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row">${terminTag(parseDate(r.datum))} <span class="rt">${esc(r.text)}</span>${remKnopf(r)}</div>`).join('')}</div></div>`;
   if(verlauf.length) b += `<div class="sec"><h3>Verlauf</h3><div class="card">${verlauf.map(e => `<div class="row">${neuKeys.has(evKey(v, e)) ? '<span class="neu">neu</span>' : ''}<span class="m">${fmt(parseDate(e.datum))}</span><div>${esc(e.text)}</div></div>`).join('')}</div></div>`;
-  const vgl = vergleicheZu(v);
+  const vgl = vergleicheZu(v).sort((a, b) => String(b.daten.datum || '').localeCompare(String(a.daten.datum || '')));
   if(vgl.length) b += `<div class="sec"><h3>Vergleiche</h3><div class="card">${vgl.map(c => { const an = c.daten.angebote || [], cb = Math.max(0, ...an.map(a => num(a.cashback) || 0)); return `<div class="row" data-cmp="${D.vergleiche.indexOf(c)}"><b>${esc(c.titel)}</b>${cb > 0 ? ` <span class="tag t-cb">bis ${eur(cb)} Cashback</span>` : ''}<div class="m">${an.length} Angebote${c.daten.datum ? ' · ' + fmt(parseDate(c.daten.datum)) : ''}</div></div>`; }).join('')}</div></div>`;
   if(rest.length) b += `<div class="sec"><h3>Aufträge an Claude</h3><div class="card">${rest.map(j => jobHtml(j)).join('')}</div></div>`;
   b += `<div class="sec"><h3>Dokumente (${files.length})</h3><div class="card files">${files.slice(0, 200).map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.d)}</span></a>`).join('') || '<div class="row m">Keine Dateien</div>'}</div></div>`;
