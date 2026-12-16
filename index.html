@@ -235,16 +235,17 @@ body.spot-on{ overflow:hidden; }
 /* Namen: antippen blendet die Verträge der Person aus und ein */
 #namen{ display:flex; gap:8px; overflow-x:auto; padding:2px 20px 10px; scrollbar-width:none; } #namen::-webkit-scrollbar, #zeit::-webkit-scrollbar{ display:none; }
 .nm{ flex:none; display:flex; flex-direction:column; align-items:flex-start; min-height:44px; justify-content:center; padding:5px 14px; border-radius:16px; background:var(--glass2); font-size:14px; font-weight:600; line-height:1.25; transition:opacity .25s, background .25s; }
-.nm small{ font-size:12px; font-weight:400; opacity:.85; } .nm[aria-pressed="false"]{ background:var(--glass); opacity:.5; } .nm[aria-pressed="false"] b{ text-decoration:line-through; } .nm b{ font-weight:600; }
+.nm small{ font-size:12px; font-weight:400; opacity:.85; } .nm[aria-pressed="false"]{ background:var(--glass); opacity:.5; } .nm[aria-pressed="false"] b{ text-decoration:line-through; } .nm b{ font-weight:600; } .nm[aria-pressed="true"] b::after, .lg button[aria-pressed="true"]::after{ content:"✓"; margin-left:6px; font-weight:700; color:#7ee0a1; } .lg button[aria-pressed="true"]::after{ margin-left:0; }
 /* Zeitstrahl: je Tag eine Gruppe, Karten in bis zu drei Zeilen */
 #zeit{ display:flex; align-items:flex-start; overflow-x:auto; padding:0 20px 12px; scrollbar-width:none; }
 .zt{ flex:none; position:relative; padding-right:14px; } .zt::before{ content:""; position:absolute; left:0; right:0; top:30px; height:2px; background:rgba(255,255,255,.3); }
 .zt .zd{ position:sticky; left:0; display:inline-block; font-size:13px; font-weight:600; height:24px; white-space:nowrap; } .zt .zd i{ position:absolute; left:0; top:25px; width:12px; height:12px; border-radius:50%; background:#fff; } .zt.rot .zd i{ background:var(--red); } .zt.gelb .zd i{ background:var(--orange); }
-.zk{ display:grid; grid-template-rows:repeat(3, 50px); grid-auto-flow:column; grid-auto-columns:184px; gap:6px; margin-top:18px; } .zk.n1{ grid-template-rows:50px; } .zk.n2{ grid-template-rows:repeat(2, 50px); }
+.zk{ display:grid; grid-template-rows:repeat(3, 62px); grid-auto-flow:column; grid-auto-columns:196px; gap:6px; margin-top:18px; } .zk.n1{ grid-template-rows:62px; } .zk.n2{ grid-template-rows:repeat(2, 62px); }
 .ze{ display:flex; align-items:center; gap:8px; min-width:0; padding:6px 10px 6px 7px; border-radius:14px; background:var(--glass); text-align:left; transition:transform .25s var(--spring); } .ze:active{ transform:scale(.96); }
-.ze .ic{ --icon:34px; flex:none; box-shadow:none; } .ze .ic > .i{ color:#1c1c1e; } .ze .zx{ flex:1; min-width:0; } .ze .z1{ display:flex; gap:6px; font-size:13px; font-weight:600; line-height:1.25; } .ze .z1 span:first-child, .ze .z2{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ze .z1 span:first-child{ flex:1; } .ze .z1 .zp{ flex:none; font-weight:400; } .ze .z2{ font-size:12px; opacity:.85; line-height:1.3; }
+.ze .ic{ --icon:34px; flex:none; box-shadow:none; } .ze .ic > .i{ color:#1c1c1e; } .ze .zx{ flex:1; min-width:0; } .ze .z1{ display:flex; gap:6px; font-size:13px; font-weight:600; line-height:1.25; } .ze .z1 span:first-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ze .z2{ overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; } .ze .z1 span:first-child{ flex:1; } .ze .z1 .zp{ flex:none; font-weight:400; } .ze .z2{ font-size:12px; opacity:.85; line-height:1.3; }
 .edit #namen, .edit #zeit{ display:none; } #namen:empty, #zeit:empty{ display:none; }
-.row.ziel{ animation:ziel 1.6s ease; } @keyframes ziel{ 0%, 60%{ background:rgba(10,132,255,.22) } }
+/* Sprungziel: bleibt markiert, solange das Fenster offen ist */
+.row.ziel{ box-shadow:inset 4px 0 0 var(--blue); background:rgba(10,132,255,.08); animation:ziel 2.2s ease; } @keyframes ziel{ 0%, 60%{ background:rgba(10,132,255,.26) } } .akt > .zielk{ outline:3px solid var(--orange); outline-offset:2px; }
 /* Klappbare Kategorien im Vertragsfenster */
 .sec.kl{ margin-top:10px; background:var(--card); border-radius:12px; overflow:hidden; }
 .sec.kl > h3{ margin:0; font-size:16px; text-transform:none; letter-spacing:0; color:var(--text); }
@@ -608,8 +609,10 @@ function duAufgabe(j){
   if(j.nutzerErledigt) return '';
   if(typeof j.todo === 'string') return j.todo;
   const a = Array.isArray(j.aktionen) ? j.aktionen : [];
-  if(a.some(x => x.typ === 'mail')) return 'Mail prüfen und senden';
-  if(a.some(x => x.typ === 'portal')) return 'Im Kundenportal erledigen';
+  /* Titel der Aktion statt eines allgemeinen Textes, sonst sehen mehrere Aufgaben eines Vertrags gleich aus */
+  const tt = t => { const x = a.find(y => y.typ === t); return x && (String(x.titel || '').replace(/^\d+\.\s*/, '').trim() || (t === 'mail' ? 'Mail prüfen und senden' : 'Im Kundenportal erledigen')); };
+  if(tt('mail')) return tt('mail');
+  if(tt('portal')) return tt('portal');
   return '';
 }
 const duJobs = () => jobs.filter(j => duAufgabe(j));
@@ -762,6 +765,7 @@ function zeitEintraege(){
   duJobs().sort((a, b) => (b.ts || b.id) - (a.ts || a.id)).forEach(j => { const d = parseDate(duAufgabe(j)); l.push({k: 'j:' + j.id, d: d && d >= today ? d : null, v: jobVertrag(j), t: j.titel, s: duAufgabe(j)}); });
   termineListe().filter(t => !t.frist && t.n <= 90).forEach(t => l.push(t.rem ? {k: 'r:' + t.rem.id, d: t.d, v: t.v, t: t.text, s: t.text} : {k: 'o:' + t.text, d: t.d, v: vorg((D.offen || []).find(o => o.titel === t.text) || {}), t: t.text, s: t.text}));
   zeitleiste90().forEach(e => l.push({k: `v:${e.v.id}:${e.typ}:${+e.d}`, d: e.d, v: e.v, t: '', s: e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : /^Termin/.test(e.text) ? 'Termin' : 'Verlängerung'}));
+  l.forEach(x => { const n = x.v ? kurzName(x.v) + ': ' : ''; if(n && x.s.startsWith(n)) x.s = x.s.slice(n.length); });   /* Name steht schon in der ersten Zeile */
   return l.filter(x => !x.v || sichtbar(x.v)).sort((a, b) => (a.d ? +a.d : 0) - (b.d ? +b.d : 0));
 }
 function zeitHtml(){
@@ -769,21 +773,36 @@ function zeitHtml(){
   return [...g].map(([k, l]) => {
     const n = k === 'offen' ? null : days(l[0].d), tag = n === null ? `Offen (${l.length})` : n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? `Überfällig, ${fmt(l[0].d).slice(0, 6)}` : fmt(l[0].d).slice(0, n > 300 ? 10 : 6);
     return `<div class="zt${n !== null && n <= 3 ? ' rot' : n === null || n <= 14 ? ' gelb' : ''}" data-k="t:${k}"><div class="zd">${tag}<i></i></div><div class="zk${l.length < 3 ? ' n' + l.length : ''}">${l.map(x =>
-      `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${x.v ? iconInner(x.v) : ico('check')}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2" style="display:block">${esc(x.v || x.s !== x.t ? x.s : x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang')}</span></span></button>`).join('')}</div></div>`;
+      `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${x.v ? iconInner(x.v) : ico('check')}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2">${esc(x.v || x.s !== x.t ? x.s : x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang')}</span></span></button>`).join('')}</div></div>`;
   }).join('');
 }
-/* Vom Zeitstrahl zur Aufgabe: Auftrag aufgeklappt, Erinnerung bzw. Frist im Vertrag, sonst Termine */
+/* Vom Zeitstrahl genau zur Stelle: Auftrag aufgeklappt mit markiertem Knopf, Erinnerung bzw. Frist als Zeile im Vertrag, Vorgang mit offenen Punkten in Termine */
 function zumZiel(k, vid){
-  merken(); let el = null;
+  merken(); let el = null, knopf = null; const body = $('#sBody');
   const auf = b => { if(b && b.getAttribute('aria-expanded') !== 'true'){ const n = b.classList.contains('kj') ? b.nextElementSibling : b.closest('.sec').querySelector('.kb'); n.hidden = false; b.setAttribute('aria-expanded', 'true'); } };
-  if(k.startsWith('j:')){ openDock('du'); el = [...document.querySelectorAll('#sBody .row[data-job]')].find(r => r.dataset.job === k.slice(2)); if(el) auf(el.querySelector('.kj')); }
-  else if(vid){
-    openVertrag(vid); const namen = k.startsWith('r:') ? ['Erinnerungen'] : k.startsWith('v:') ? ['Kündigung', 'Vertrag'] : ['Vertrag'];
-    const b = namen.map(n => [...document.querySelectorAll('#sBody h3 .klk')].find(x => x.querySelector('.kt').textContent === n)).find(Boolean);
-    if(b){ auf(b); el = (k.startsWith('r:') && [...b.closest('.sec').querySelectorAll('[data-rem]')].find(x => x.dataset.rem === k.slice(2)) || {closest: () => null}).closest('.row') || b.closest('.sec'); }
+  if(k.startsWith('j:')){ openDock('du'); el = [...document.querySelectorAll('#sBody .row[data-job]')].find(r => r.dataset.job === k.slice(2)); if(el){ auf(el.querySelector('.kj'));
+      const j = jobs.find(x => String(x.id) === k.slice(2)), a = [...el.querySelectorAll('.jd .akt a, .jd .akt button:not([data-du])')], wo = t => norm(t).split(/[^a-z0-9]+/).filter(x => x.length > 2 && !/^(und|den|die|der|das|per|mit|zur|zum|erst|dann|danach|oder|ob|soll|werden|ist)$/.test(x));
+      /* passender Knopf = die meisten gemeinsamen Woerter mit der Aufgabe; keiner passt = nur der Auftrag wird markiert */
+      const w = new Set(wo(j ? duAufgabe(j) : '')), p = a.map(x => [wo(x.textContent).filter(y => w.has(y)).length, x]).sort((x, y) => y[0] - x[0])[0];
+      knopf = el.querySelector('textarea') || (p && p[0] ? p[1] : null); } }
+  else if(vid && !k.startsWith('o:')){
+    openVertrag(vid); const kat = n => { const b = [...body.querySelectorAll('h3 .klk')].find(x => x.querySelector('.kt').textContent === n); return b && b.closest('.sec'); };
+    const zeile = n => { const s = kat('Vertrag'); return s && [...s.querySelectorAll('.row.kv')].find(r => r.firstElementChild.textContent === n); };
+    if(k.startsWith('r:')) el = ([...body.querySelectorAll('[data-rem]')].find(x => x.dataset.rem === k.slice(2)) || {closest: () => null}).closest('.row');
+    else { const e = zeitleiste90().find(x => k === `v:${x.v.id}:${x.typ}:${+x.d}`), kue = kat('Kündigung') && kat('Kündigung').querySelector('.row');
+      el = e && /erste Laufzeit/i.test(e.text) ? kue || zeile('Beginn') : zeile('Nächster Termin') || zeile('Status') || kue; }
+    if(el) auf(el.closest('.sec').querySelector('h3 .klk'));
   }
-  else openDock('termine');
-  if(el){ if(el.classList.contains('row')) el.classList.add('ziel'); $('#sBody').scrollTop = Math.max(0, el.getBoundingClientRect().top - $('#sBody').getBoundingClientRect().top - 12); }
+  else { openDock('termine'); const t = k.slice(2);
+    el = [...body.querySelectorAll(k.startsWith('r:') ? '[data-rem]' : '[data-vorg]')].find(x => (x.dataset.rem || x.dataset.vorg) === t); el = el ? el.closest('.row') : null;
+    if(el){ auf(el.closest('.sec').querySelector('h3 .klk')); const d = el.querySelector('details'); if(d) d.open = true; } }
+  if(!el) return;
+  el.classList.add('ziel'); if(knopf && knopf.tagName !== 'TEXTAREA') knopf.classList.add('zielk');
+  /* Platz unten, damit auch der letzte Eintrag nach oben rutschen kann */
+  const oben = x => x.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop, zu = Math.max(0, oben(el) - 12), p = document.createElement('div');
+  body.append(p); p.style.height = innerHeight + 'px';   /* das Fenster waechst mit dem Inhalt: erst auf volle Hoehe bringen, dann rechnen */
+  p.style.height = Math.max(0, zu + body.clientHeight - (body.scrollHeight - innerHeight)) + 'px'; body.scrollTop = zu;
+  if(knopf){ const u = oben(knopf) + knopf.offsetHeight + 16 - body.scrollTop - body.clientHeight; if(u > 0) body.scrollTop += u; }   /* langer Text: der Knopf muss zu sehen sein */
 }
 /* Umsortieren mit weicher Bewegung: alte Lage merken, neu zeichnen, von dort an den neuen Platz gleiten */
 function weich(tun){
@@ -1218,7 +1237,7 @@ function openDock(k){
     klappKategorien('du');
   } else if(k === 'termine'){
     /* Vertragsfristen stehen schon in „Nächste 90 Tage“ – unten nur Erinnerungen und Vorgänge */
-    const l = termineListe().filter(t => t.n <= 60 && !t.frist);
+    const l = termineListe().filter(t => t.n <= 90 && !t.frist), pkt = t => { const o = !t.rem && (D.offen || []).find(x => x.titel === t.text); return o && (o.todos || []).length ? `<details class="mehr"><summary>${o.todos.length} offene Punkte</summary><ul style="margin:6px 0 0;padding-left:18px">${o.todos.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''; };
     /* Nächste 90 Tage: Kacheln mit Kostensumme (eigene Verträge; Fremdverträge getrennt) */
     const ev = zeitleiste90(), summe = vs => vs.filter(v => v.kosten != null).reduce((s, v) => s + v.kosten, 0);
     const alle = [...new Set(ev.map(e => e.v))];
@@ -1229,7 +1248,7 @@ function openDock(k){
       <div class="sum">${alle.length ? `Zusammen <b>${eur(summe(eigene))}</b> pro Monat${fremde.length ? ` <span class="m">· + ${eur(summe(fremde))} fremd</span>` : ''}` : 'Nichts fällig ✓'}</div>
       ${ev.length ? `<div class="card" style="margin-top:8px">${ev.map(e => { const n = days(e.d), c = n <= 14 ? 't-bad' : n <= 30 ? 't-warn' : '';
         return `<div class="row r90" data-v="${esc(e.v.id)}"><div class="ic">${iconInner(e.v)}</div><div class="t"><b>${esc(kurzName(e.v))}</b><span class="m">${e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : 'Verlängerung'}${e.mon ? ' · monatlich kündbar' : ''}${e.v.fremd ? ' · fremd' : ''}</span></div><div style="text-align:right"><span class="tag ${c}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : fmt(e.d).slice(0, 6)}</span>${e.v.kosten != null ? `<div class="p">${eur(e.v.kosten)}</div>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
-    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => `<div class="row"${t.v ? ` data-v="${esc(t.v.id)}"` : ''}>${terminTag(t.d)}<div class="rt">${esc(t.text)}</div>${t.rem ? remKnopf(t.rem) : ''}</div>`).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
+    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => `<div class="row"${t.v ? ` data-v="${esc(t.v.id)}"` : ''}>${terminTag(t.d)}<div class="rt"${t.rem ? '' : ` data-vorg="${esc(t.text)}"`}>${esc(t.text)}</div>${t.rem ? remKnopf(t.rem) : pkt(t)}</div>`).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
     klappKategorien('termine', ['Nächste 90 Tage', 'Erinnerungen']);
   } else if(k === 'claude'){
     const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
@@ -1528,7 +1547,7 @@ start.last = Date.now(); start();
 <script>
 (() => {
   let VA = Number(LS.get('ansicht', 4)) || 4, wahl = null, tab = 0, alle = false;
-  const karte = x => `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${x.v ? iconInner(x.v) : ico('check')}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2" style="display:block">${esc(x.v || x.k.startsWith('j:') ? x.s : `${x.d ? fmt(x.d).slice(0, 6) + ' · ' : ''}${x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang'}`)}</span></span></button>`;
+  const karte = x => `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${x.v ? iconInner(x.v) : ico('check')}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2">${esc(x.v || x.k.startsWith('j:') ? x.s : `${x.d ? fmt(x.d).slice(0, 6) + ' · ' : ''}${x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang'}`)}</span></span></button>`;
   const wann = n => n === null ? 'Offen' : n < 0 ? 'Überfällig' : n === 0 ? 'Heute' : n === 1 ? 'Morgen' : '';
   const ton = n => n !== null && n <= 3 ? ' rot' : n === null || n <= 14 ? ' gelb' : '';
   const F = ['#7ee0a1', '#8ab8ff', '#ffb86b', '#d9a8f5', '#9aa4b5'];
