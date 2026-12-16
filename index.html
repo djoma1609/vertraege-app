@@ -362,6 +362,7 @@ const AUTH = {
   /* Abmelden = auf diesem Gerät alles vergessen: Anmeldung, Schlüssel, Anordnung, Gelesen-Markierungen, App-Cache
      (Red-Team 09.12.2026, Befund 9). In OneDrive bleibt alles erhalten. */
   async logout(){
+    if(wartend() && !(await speichern()) && !confirm('Es gibt Änderungen, die noch nicht in OneDrive gespeichert sind. Trotzdem abmelden? Sie gehen dann verloren.')) return;
     await AUTH.vergessen();
     Object.keys(localStorage).filter(k => k.startsWith('vapp.')).forEach(k => localStorage.removeItem(k));
     sessionStorage.clear();
@@ -489,6 +490,7 @@ async function ladeDaten(){
     kiba = mergeById(Array.isArray(k) ? k : [], D.kinderbetreuung || []);
     jobs = mergeById(a || [], D.auftraege); reminders = mergeById(e || [], D.erinnerungen); erledigt = mergeById(r || [], D.erledigt);
     if(Array.isArray(v)) D.vertraege = v;   /* vertraege.json ist aktueller als daten.js */
+    for(const n of Object.keys(WARTE)) if(DATEI[n]) DATEI[n][1](mergeById(Object.values(WARTE[n]), DATEI[n][0]()));   /* noch nicht gespeicherte Aenderungen behalten */
   }
   eigeneBestimmen();
   V = (D.vertraege || []).filter(v => v && !v.geloescht).map(v => ({...v, id: String(v.id), kategorie: v.kategorie || 'Sonstiges', anbieter: v.anbieter || '',
@@ -560,32 +562,45 @@ function zeitleiste90(){
   });
   return ev.sort((a,b) => a.d - b.d);
 }
-/* Schreiben: Datei lesen, nach id zusammenführen, nur bei Änderung schreiben (wie das Cockpit) */
-async function speichern(){
-  if(MODE === 'vorschau'){ LS.set('jobsLokal', jobs.filter(j => j.quelle === 'App')); LS.set('kibaLokal', kiba); return; }
-  const fehler = [];
-  for(const [name, get, set] of [['auftraege', () => jobs, x => jobs = x], ['erinnerungen', () => reminders, x => reminders = x], ['erledigt', () => erledigt, x => erledigt = x], ['kinderbetreuung', () => kiba, x => kiba = x]]){
-    const p = 'cockpit/' + name + '.json';
-    for(let versuch = 1; ; versuch++){
-      try{
-        const {text: alt, etag} = await SRC.mitTag(p);
-        let f = [];
-        /* Datei unlesbar oder falsches Format: nichts schreiben, sonst würde der lokale Stand sie ersetzen */
-        if(alt){ try{ f = JSON.parse(alt.replace(/^﻿/, '')); }catch(e){ throw new Error(name + '.json ist nicht lesbar – nichts geschrieben'); } }
-        if(!Array.isArray(f)) throw new Error(name + '.json hat ein unerwartetes Format – nichts geschrieben');
-        set(mergeById(get(), f));
-        const neu = JSON.stringify(get(), null, 2) + '\n';
-        if(neu !== alt && get().length) await SRC.write(p, neu, etag);
-        break;
-      }catch(e){
-        if(e.status === 412 && versuch < 3) continue;   /* inzwischen geändert: neu lesen und zusammenführen */
-        fehler.push(e.status === 412 ? name + '.json wird gerade woanders geändert – bitte gleich nochmal' : e.message);
-        break;
-      }
+/* Speichern im Hintergrund (16.12.2026): sichern() merkt die Aenderung auf dem Geraet (LS 'warte') und kehrt sofort zurueck, die Oberflaeche
+   wartet nicht. Geschrieben wird nur die betroffene Datei: lesen, nach id zusammenfuehren, mit If-Match schreiben. Was nicht ankam
+   (kein Netz, App geschlossen), bleibt gemerkt und wird beim naechsten Start, bei Rueckkehr in die App oder mit neuem Netz nachgeholt. */
+const DATEI = {auftraege: [() => jobs, x => jobs = x], erinnerungen: [() => reminders, x => reminders = x], erledigt: [() => erledigt, x => erledigt = x], kinderbetreuung: [() => kiba, x => kiba = x]};
+let WARTE = LS.get('warte', {}) || {}, SICHERT = null;
+const wartend = () => Object.values(WARTE).reduce((n, o) => n + Object.keys(o).length, 0);
+function sichern(name, x){ (WARTE[name] = WARTE[name] || {})[x.id] = x; LS.set('warte', WARTE); return speichern(); }
+function speichern(){
+  if(MODE === 'vorschau'){ WARTE = {}; LS.set('warte', WARTE); LS.set('jobsLokal', jobs.filter(j => j.quelle === 'App')); LS.set('kibaLokal', kiba); return Promise.resolve(true); }
+  if(!SICHERT) SICHERT = (async () => {   /* nur ein Lauf gleichzeitig; was waehrenddessen dazukommt, nimmt die naechste Runde mit */
+    while(wartend()){
+      const fehler = (await Promise.all(Object.keys(WARTE).map(schreibe))).filter(Boolean);
+      if(fehler.length){ toast(fehler.includes('login') ? 'Noch nicht gespeichert: bitte neu anmelden.' : navigator.onLine && !fehler.some(x => /load failed|failed to fetch|network/i.test(x)) ? 'Noch nicht gespeichert, wird nachgeholt: ' + fehler.join(' · ') : 'Kein Netz. Die Änderung wird gespeichert, sobald du wieder online bist.'); return false; }
+    }
+    return true;
+  })().finally(() => { SICHERT = null; });
+  return SICHERT;
+}
+/* Rueckgabe: '' = gespeichert, sonst Fehlertext */
+async function schreibe(name){
+  const p = 'cockpit/' + name + '.json', [get, set] = DATEI[name] || []; if(!get){ delete WARTE[name]; return ''; }
+  for(let versuch = 1; ; versuch++){
+    try{
+      const {text: alt, etag} = await SRC.mitTag(p);
+      let f = [];
+      /* Datei unlesbar oder falsches Format: nichts schreiben, sonst würde der lokale Stand sie ersetzen */
+      if(alt){ try{ f = JSON.parse(alt.replace(/^﻿/, '')); }catch(e){ throw new Error(name + '.json ist nicht lesbar – nichts geschrieben'); } }
+      if(!Array.isArray(f)) throw new Error(name + '.json hat ein unerwartetes Format – nichts geschrieben');
+      const weg = Object.entries(WARTE[name] || {}).map(([k, x]) => [k, JSON.stringify(x)]);
+      set(mergeById(Object.values(WARTE[name] || {}), mergeById(get(), f)));
+      if(JSON.stringify(get()) !== JSON.stringify(f) && get().length) await SRC.write(p, JSON.stringify(get(), null, 2) + '\n', etag);
+      for(const [k, s] of weg) if(WARTE[name] && JSON.stringify(WARTE[name][k]) === s) delete WARTE[name][k];   /* inzwischen erneut geaendert: bleibt gemerkt */
+      if(WARTE[name] && !Object.keys(WARTE[name]).length) delete WARTE[name];
+      LS.set('warte', WARTE); return '';
+    }catch(e){
+      if(e.status === 412 && versuch < 3) continue;   /* inzwischen geändert: neu lesen und zusammenführen */
+      return e.status === 412 ? name + '.json wird gerade woanders geändert' : e.message || 'unbekannter Fehler';
     }
   }
-  if(fehler.length) toast('Speichern fehlgeschlagen: ' + fehler.join(' · '));
-  return !fehler.length;
 }
 
 /* --- Zuordnung, Meldungen (rote Zahl), Aufgaben --- */
@@ -1071,7 +1086,7 @@ function kibaBinden(v){
     if(!k){ k = {id: kibaSel}; kiba.push(k); }
     Object.assign(k, x, {betrag: kibaBetrag(x.tage, x.km, x.satz), am: new Date().toLocaleString('de-DE'), ts: Date.now()});
     const betrag = k.betrag, q = kibaSel.replace('-', ' ');
-    await speichern(); openVertrag(v.id);
+    sichern('kinderbetreuung', k); openVertrag(v.id);
     toast(`${q} gespeichert: ${eur(betrag)} zu überweisen` + (MODE === 'vorschau' ? ' (Vorschau: nur hier).' : '.'));
   };
 }
@@ -1217,10 +1232,10 @@ function renderScan(){
       s.pdfs.forEach((f, i) => dateien.push({n: `${tag}_Scan_${name}_${hm}${dateien.length || i ? '_' + (dateien.length + 1) : ''}.pdf`, b: f}));
       if(MODE === 'onedrive') for(const d of dateien) await hochladen('00_Eingang/' + d.n, d.b);
       const note = s.note.trim();
-      jobs.push({id: Date.now(), titel: 'Scan: ' + (v ? v.anbieter : (note.slice(0, 50) || 'neues Dokument')),
+      const sj = {id: Date.now(), titel: 'Scan: ' + (v ? v.anbieter : (note.slice(0, 50) || 'neues Dokument')),
         text: `Eingang verarbeiten: in der App gescannt – ${dateien.map(d => d.n).join(', ')} (00_Eingang).${v ? ` Gehört zum Vertrag ${v.anbieter} – ${v.art}.` : ''}${note ? '\nNotiz: ' + note : ''}`,
-        am: jetzt.toLocaleDateString('de-DE'), done: false, ...(v ? {vertragId: v.id} : {}), quelle: 'App', ts: Date.now()});
-      await speichern();
+        am: jetzt.toLocaleDateString('de-DE'), done: false, ...(v ? {vertragId: v.id} : {}), quelle: 'App', ts: Date.now()};
+      jobs.push(sj); sichern('auftraege', sj);
       s.seiten.forEach(x => URL.revokeObjectURL(x.url)); SCAN = null;
       toast(MODE === 'onedrive' ? `Im Eingang abgelegt (${dateien.length} PDF). Claude ordnet es ein.` : 'Vorschau: nichts hochgeladen, Auftrag nur hier gespeichert.');
       if(v) openVertrag(v.id); else closeSheet();
@@ -1271,7 +1286,7 @@ function openDock(k){
       `<div class="sec"><h3>Offen (${offen.length})</h3><div class="card">${offen.map(j => jobHtml(j, true)).join('') || '<div class="row m">Keine</div>'}</div></div>` +
       `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
     klappKategorien('claude', ['Neuer Auftrag', 'Offen']);
-    $('#qSend').onclick = async e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; jobs.push({id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}); await speichern(); toast('Gesendet.'); openDock('claude'); };
+    $('#qSend').onclick = e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; const j = {id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}; jobs.push(j); sichern('auftraege', j); toast('Gesendet.'); openDock('claude'); };
   }
 }
 /* --- Suchindex: Vertraege (feldweise), Dokumente, Erinnerungen, Verlauf, Auftraege, Vergleiche. Wird beim Oeffnen des Feldes gebaut.
@@ -1327,7 +1342,7 @@ function sucheHtml(text, ctx){
 }
 /* --- Claude & Suche: ein Feld fuer beides. Tippen sucht sofort, der Pfeil schickt den Text als Auftrag an Claude.
    Im offenen Vertrag: Anfrage und Suche gelten fuer diesen Vertrag, ohne Auswahl. Nicht gesendeter Text bleibt stehen. --- */
-let SHEETV = null, SPJOB = null;
+let SHEETV = null;
 let SPCTX = null;
 function spotRes(){
   const t = $('#spText').value, q = t.trim(); $('#spSend').classList.toggle('leer', !q);
@@ -1354,16 +1369,12 @@ $('#spRes').addEventListener('click', e => {
   const c = e.target.closest('[data-cmp]'); if(c){ const id = SPCTX || c.dataset.cv; closeSpot(); $('#spText').value = ''; merken(); openVergleich(+c.dataset.cmp, id); SHEETV = OFFENV = id || null; return; }
   const v = e.target.closest('[data-v]'); if(v){ closeSpot(); $('#spText').value = ''; merken(); openVertrag(v.dataset.v); }
 });
-$('#spSend').onclick = async () => {
-  const b = $('#spSend'), q = $('#spText').value.trim(), v = vById($('#spV').value);
-  if(b.disabled) return; if(!q){ $('#spText').focus(); return; }
-  b.disabled = true;
-  /* nach einem Speicherfehler dieselbe Anfrage erneut senden, nicht doppelt anlegen */
-  let j = SPJOB && jobs.find(x => x.id === SPJOB);
-  if(!j){ j = {id: Date.now(), am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App'}; jobs.push(j); SPJOB = j.id; }
+$('#spSend').onclick = () => {
+  const q = $('#spText').value.trim(), v = vById($('#spV').value);
+  if(!q){ $('#spText').focus(); return; }
+  const j = {id: Date.now(), am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App'}; jobs.push(j);
   Object.assign(j, {titel: q.replace(/\s+/g, ' ').slice(0, 60), text: q + (v ? `\n\nGehört zum Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}` : ''), vertragId: v ? v.id : undefined, ts: Date.now()});
-  const ok = await speichern(); b.disabled = false; if(ok === false) return;
-  SPJOB = null; $('#spText').value = ''; closeSpot(); render();
+  sichern('auftraege', j); $('#spText').value = ''; closeSpot(); render();
   toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Anfrage gesendet. Das Ergebnis findest du unter „Für dich“ bei „Alle Aufträge“.');
 };
 /* Nach unten wischen: Startseite, Ordner und jedes Fenster, wenn der Inhalt ganz oben steht. Am Fensterkopf ziehen schliesst weiterhin. */
@@ -1392,27 +1403,26 @@ $('#spSend').onclick = async () => {
 })();
 /* Klicks im Sheet */
 
-$('#sBody').addEventListener('click', async e => {
+$('#sBody').addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); const vi = vglIndex(o.dataset.open); if(vi >= 0){ const id = SHEETV; merken(); openVergleich(vi, id); SHEETV = id; return; } SRC.open(o.dataset.open); return; }
   if(e.target.closest('[data-claude]')){ merken(); openDock('claude'); return; }
   const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ merken(); openVergleich(+cm.dataset.cmp, OFFENV); SHEETV = OFFENV; return; }
   const rb = e.target.closest('[data-rem]');
   if(rb){
-    const r = reminders.find(x => String(x.id) === rb.dataset.rem); if(!r || rb.disabled) return;
-    const fertig = !r.done; rb.disabled = true;
+    const r = reminders.find(x => String(x.id) === rb.dataset.rem); if(!r) return;
+    const fertig = !r.done;
     Object.assign(r, {done: fertig, ts: Date.now(), erledigtAm: fertig ? new Date().toLocaleString('de-DE') : ''});
-    const ok = await speichern(); rb.disabled = false;
     rb.closest('.row').classList.toggle('weg', fertig); rb.textContent = fertig ? 'Rückgängig' : '✓ Erledigt';
-    if(ok !== false) toast(fertig ? 'Erinnerung erledigt.' : 'Erinnerung wieder offen.');
+    toast(fertig ? 'Erinnerung erledigt.' : 'Erinnerung wieder offen.'); sichern('erinnerungen', r);
     return;
   }
   if(e.target.closest('[data-kiba]')){ merken(); openVertrag(KIBA_ID); const s = [...document.querySelectorAll('#sBody h3 .klk')].find(x => x.querySelector('.kt').textContent === 'Quartal abrechnen'); if(s && s.getAttribute('aria-expanded') !== 'true') s.click(); if(s) $('#sBody').scrollTop = s.closest('.sec').offsetTop - 12; return; }
   const au = e.target.closest('[data-aufg]'); if(au && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-aufg]'))){ merken(); openAufgabe(au.dataset.aufg); return; }
   const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ if(e.target.closest('button[data-v]') && NAV.length) zurueck(); else{ merken(); openVertrag(v.dataset.v); } return; }
   const d = e.target.closest('[data-du]');
-  if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); await speichern(); toast('Abgehakt.'); if(VIEW && VIEW.k === 'aufgabe'){ zurueck(); return; } const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
+  if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); sichern('auftraege', j); toast('Abgehakt.'); if(VIEW && VIEW.k === 'aufgabe'){ zurueck(); return; } const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
   const a = e.target.closest('[data-antwbtn]');
-  if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); await speichern(); toast('Antwort gesendet.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
+  if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); sichern('auftraege', j); toast('Antwort gesendet.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
 });
 /* Unbekannte Adresse (Befund 2): erst nach Rückfrage öffnen */
 document.addEventListener('click', e => {
@@ -1526,7 +1536,7 @@ async function start(neu){
       sessionStorage.removeItem('vapp.silent'); $('#login').classList.remove('on');
     }
     if(neu) toast('Lade …');
-    await ladeDaten(); await ladeLayout(); render();
+    await ladeDaten(); await ladeLayout(); render(); if(wartend()) speichern();
     if(neu) toast('Aktualisiert');
   }catch(e){
     if(e.message === 'login'){ await AUTH.vergessen(); $('#login').classList.add('on'); $('#bLogin').onclick = () => AUTH.login('select_account'); return; }
@@ -1542,6 +1552,8 @@ function tagPruefen(){
 setInterval(tagPruefen, 30e3);
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') tagPruefen();
  if(document.visibilityState === 'visible' && V.length && Date.now() - (start.last || 0) > 5 * 60e3){ start.last = Date.now(); start(); } });
+const nachholen = () => { if(document.visibilityState === 'visible' && V.length && wartend()) speichern(); };
+document.addEventListener('visibilitychange', nachholen); addEventListener('online', nachholen); setInterval(nachholen, 60e3);
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 start.last = Date.now(); start();
 </script>
