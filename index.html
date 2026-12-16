@@ -870,6 +870,8 @@ function jobHtml(j, mitVertrag){
 function vergleicheZu(v){
   return (D.vergleiche || []).filter(c => c.daten && ((String(c.daten.vertragId || '') === String(v.id)) || (v.ordner && c.ordner && (c.ordner === v.ordner || c.ordner.startsWith(String(v.ordner).replace(/\/$/, '') + '/')))));
 }
+/* Vergleichsdatei (JSON) zu einem Pfad: wird als lesbare Ansicht geoeffnet, nie als Rohdatei in OneDrive */
+const vglIndex = p => (D.vergleiche || []).findIndex(c => c.daten && c.datei === String(p || '').replace(/\\/g, '/'));
 const num = x => (x === null || x === undefined || x === '' || isNaN(Number(x))) ? null : Number(x);
 function openVergleich(i, vid){
   const c = (D.vergleiche || [])[i]; if(!c || !c.daten) return; const x = c.daten;
@@ -1201,7 +1203,7 @@ $('#spText').oninput = spotRes;
 $('#spZu').onclick = closeSpot;
 $('#spRes').addEventListener('click', e => {
   if(e.target.closest('[data-claude]')){ closeSpot(); merken(); openDock('claude'); return; }
-  const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); SRC.open(o.dataset.open); return; }
+  const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); const vi = vglIndex(o.dataset.open); if(vi >= 0){ const id = SPCTX; closeSpot(); $('#spText').value = ''; merken(); openVergleich(vi, id); SHEETV = OFFENV = id || null; return; } SRC.open(o.dataset.open); return; }
   const c = e.target.closest('[data-cmp]'); if(c){ const id = SPCTX || c.dataset.cv; closeSpot(); $('#spText').value = ''; merken(); openVergleich(+c.dataset.cmp, id); SHEETV = OFFENV = id || null; return; }
   const v = e.target.closest('[data-v]'); if(v){ closeSpot(); $('#spText').value = ''; merken(); openVertrag(v.dataset.v); }
 });
@@ -1244,7 +1246,7 @@ $('#spSend').onclick = async () => {
 /* Klicks im Sheet */
 
 $('#sBody').addEventListener('click', async e => {
-  const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); SRC.open(o.dataset.open); return; }
+  const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); const vi = vglIndex(o.dataset.open); if(vi >= 0){ const id = SHEETV; merken(); openVergleich(vi, id); SHEETV = id; return; } SRC.open(o.dataset.open); return; }
   if(e.target.closest('[data-claude]')){ merken(); openDock('claude'); return; }
   const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ merken(); openVergleich(+cm.dataset.cmp, OFFENV); SHEETV = OFFENV; return; }
   const rb = e.target.closest('[data-rem]');
