@@ -244,8 +244,9 @@ body.spot-on{ overflow:hidden; }
 .ze{ display:flex; align-items:center; gap:8px; min-width:0; padding:6px 10px 6px 7px; border-radius:14px; background:var(--glass); text-align:left; transition:transform .25s var(--spring); } .ze:active{ transform:scale(.96); }
 .ze .ic{ --icon:34px; flex:none; box-shadow:none; } .ze .ic > .i{ color:#1c1c1e; } .ze .zx{ flex:1; min-width:0; } .ze .z1{ display:flex; gap:6px; font-size:13px; font-weight:600; line-height:1.25; } .ze .z1 span:first-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ze .z2{ overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; } .ze .z1 span:first-child{ flex:1; } .ze .z1 .zp{ flex:none; font-weight:400; } .ze .z2{ font-size:12px; opacity:.85; line-height:1.3; }
 .edit #namen, .edit #zeit{ display:none; } #namen:empty, #zeit:empty{ display:none; }
-/* Sprungziel: bleibt markiert, solange das Fenster offen ist */
-.row.ziel{ box-shadow:inset 4px 0 0 var(--blue); background:rgba(10,132,255,.08); animation:ziel 2.2s ease; } @keyframes ziel{ 0%, 60%{ background:rgba(10,132,255,.26) } } .akt > .zielk{ outline:3px solid var(--orange); outline-offset:2px; }
+/* Aufgabenfenster */
+.auf .at{ display:block; font-size:18px; line-height:1.3; margin:8px 0 2px; } .auf ol{ margin:10px 0 2px; padding-left:24px; } .auf li{ padding:5px 0 5px 4px; } .auf li::marker{ font-weight:700; color:var(--blue); }
+.row[data-aufg]{ cursor:pointer; } .row[data-aufg]:active{ background:var(--line); }
 /* Klappbare Kategorien im Vertragsfenster */
 .sec.kl{ margin-top:10px; background:var(--card); border-radius:12px; overflow:hidden; }
 .sec.kl > h3{ margin:0; font-size:16px; text-transform:none; letter-spacing:0; color:var(--text); }
@@ -632,6 +633,7 @@ const ICO = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   spark: '<path d="M12 2.5c.5 4.6 2.4 6.9 7.5 7.5-5.1.6-7 2.9-7.5 7.5-.5-4.6-2.4-6.9-7.5-7.5 5.1-.6 7-2.9 7.5-7.5z"/><path d="M19 15.5c.2 1.8 1 2.7 3 3-2 .3-2.8 1.2-3 3-.2-1.8-1-2.7-3-3 2-.3 2.8-1.2 3-3z"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  phone: '<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   photo: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m21 15.5-5-5L6.5 20"/>',
   send: '<path d="M21 3 10.5 13.5"/><path d="M21 3l-6.8 18-3.7-7.5L3 9.8z"/>',
@@ -761,10 +763,10 @@ function namenHtml(){
 }
 /* --- Zeitstrahl: offene Aufgaben (ohne Datum = "Offen"), Erinnerungen, Vorgaenge und Vertragstermine der naechsten 90 Tage --- */
 function zeitEintraege(){
-  const l = [], vorg = o => V.find(v => v.ordner && o.ordner && (o.ordner + '/').startsWith(String(v.ordner).replace(/\/$/, '') + '/'));
+  const l = [];
   duJobs().sort((a, b) => (b.ts || b.id) - (a.ts || a.id)).forEach(j => { const d = parseDate(duAufgabe(j)); l.push({k: 'j:' + j.id, d: d && d >= today ? d : null, v: jobVertrag(j), t: j.titel, s: duAufgabe(j)}); });
-  termineListe().filter(t => !t.frist && t.n <= 90).forEach(t => l.push(t.rem ? {k: 'r:' + t.rem.id, d: t.d, v: t.v, t: t.text, s: t.text} : {k: 'o:' + t.text, d: t.d, v: vorg((D.offen || []).find(o => o.titel === t.text) || {}), t: t.text, s: t.text}));
-  zeitleiste90().forEach(e => l.push({k: `v:${e.v.id}:${e.typ}:${+e.d}`, d: e.d, v: e.v, t: '', s: e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : /^Termin/.test(e.text) ? 'Termin' : 'Verlängerung'}));
+  termineListe().filter(t => !t.frist && t.n <= 90).forEach(t => l.push(t.rem ? {k: 'r:' + t.rem.id, d: t.d, v: t.v, t: t.text, s: t.text} : {k: 'o:' + t.text, d: t.d, v: vorgangVertrag((D.offen || []).find(o => o.titel === t.text) || {}), t: t.text, s: t.text}));
+  zeitleiste90().forEach(e => l.push({k: evKeyZ(e), d: e.d, v: e.v, t: '', s: evName(e)}));
   l.forEach(x => { const n = x.v ? kurzName(x.v) + ': ' : ''; if(n && x.s.startsWith(n)) x.s = x.s.slice(n.length); });   /* Name steht schon in der ersten Zeile */
   return l.filter(x => !x.v || sichtbar(x.v)).sort((a, b) => (a.d ? +a.d : 0) - (b.d ? +b.d : 0));
 }
@@ -776,34 +778,43 @@ function zeitHtml(){
       `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${x.v ? iconInner(x.v) : ico('check')}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2">${esc(x.v || x.s !== x.t ? x.s : x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang')}</span></span></button>`).join('')}</div></div>`;
   }).join('');
 }
-/* Vom Zeitstrahl genau zur Stelle: Auftrag aufgeklappt mit markiertem Knopf, Erinnerung bzw. Frist als Zeile im Vertrag, Vorgang mit offenen Punkten in Termine */
-function zumZiel(k, vid){
-  merken(); let el = null, knopf = null; const body = $('#sBody');
-  const auf = b => { if(b && b.getAttribute('aria-expanded') !== 'true'){ const n = b.classList.contains('kj') ? b.nextElementSibling : b.closest('.sec').querySelector('.kb'); n.hidden = false; b.setAttribute('aria-expanded', 'true'); } };
-  if(k.startsWith('j:')){ openDock('du'); el = [...document.querySelectorAll('#sBody .row[data-job]')].find(r => r.dataset.job === k.slice(2)); if(el){ auf(el.querySelector('.kj'));
-      const j = jobs.find(x => String(x.id) === k.slice(2)), a = [...el.querySelectorAll('.jd .akt a, .jd .akt button:not([data-du])')], wo = t => norm(t).split(/[^a-z0-9]+/).filter(x => x.length > 2 && !/^(und|den|die|der|das|per|mit|zur|zum|erst|dann|danach|oder|ob|soll|werden|ist)$/.test(x));
-      /* passender Knopf = die meisten gemeinsamen Woerter mit der Aufgabe; keiner passt = nur der Auftrag wird markiert */
-      const w = new Set(wo(j ? duAufgabe(j) : '')), p = a.map(x => [wo(x.textContent).filter(y => w.has(y)).length, x]).sort((x, y) => y[0] - x[0])[0];
-      knopf = el.querySelector('textarea') || (p && p[0] ? p[1] : null); } }
-  else if(vid && !k.startsWith('o:')){
-    openVertrag(vid); const kat = n => { const b = [...body.querySelectorAll('h3 .klk')].find(x => x.querySelector('.kt').textContent === n); return b && b.closest('.sec'); };
-    const zeile = n => { const s = kat('Vertrag'); return s && [...s.querySelectorAll('.row.kv')].find(r => r.firstElementChild.textContent === n); };
-    if(k.startsWith('r:')) el = ([...body.querySelectorAll('[data-rem]')].find(x => x.dataset.rem === k.slice(2)) || {closest: () => null}).closest('.row');
-    else { const e = zeitleiste90().find(x => k === `v:${x.v.id}:${x.typ}:${+x.d}`), kue = kat('Kündigung') && kat('Kündigung').querySelector('.row');
-      el = e && /erste Laufzeit/i.test(e.text) ? kue || zeile('Beginn') : zeile('Nächster Termin') || zeile('Status') || kue; }
-    if(el) auf(el.closest('.sec').querySelector('h3 .klk'));
+/* Aufgabenfenster: was zu tun ist, bis wann, Schritte, Knoepfe, warum. Schluessel wie im Zeitstrahl:
+   j:<Auftrag>, r:<Erinnerung>, o:<Vorgang>, v:<Vertrag>:<frist|verl>:<Zeit>. Felder schritte/warum/aktionen/auftrag kommen aus den JSON-Dateien. */
+const evName = e => e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : /^Termin/.test(e.text) ? 'Termin' : 'Verlängerung';
+const evKeyZ = e => `v:${e.v.id}:${e.typ}:${+e.d}`;
+function openAufgabe(k){
+  const art = k[0], id = k.slice(2), rein = t => String(t).replace(/\*\*|`/g, '');
+  let x = null, v = null, d = null, titel = '', schritte = [], warum = '', hinter = '', fertig = '', extra = '';
+  if(art === 'j'){ x = jobs.find(j => String(j.id) === id); if(!x) return false;
+    v = jobVertrag(x); titel = duAufgabe(x) || x.titel; schritte = x.schritte || []; warum = x.warum || ''; hinter = x.ergebnis || '';
+    if(!x.done && x.rueckfrage) extra = `<div class="row"><b>Rückfrage:</b> ${esc(x.rueckfrage)}${x.antwort ? `<div class="m">Deine Antwort: ${esc(x.antwort)}</div>` : `<textarea data-antw="${esc(x.id)}" placeholder="Antwort an Claude"></textarea><button class="btn" data-antwbtn="${esc(x.id)}">Antwort senden</button>`}</div>`;
+    if(x.done && duAufgabe(x)) fertig = `<button data-du="${esc(x.id)}">✓ Habe ich erledigt</button>`;
+  } else if(art === 'r'){ x = reminders.find(r => String(r.id) === id); if(!x) return false;
+    v = vById(String(x.ref)); d = parseDate(x.datum); titel = x.text; schritte = x.schritte || []; warum = x.warum || '';
+    fertig = `<button class="${x.done ? 'sec2' : ''}" data-rem="${esc(x.id)}">${x.done ? 'Rückgängig' : '✓ Erledigt'}</button>`;
+  } else if(art === 'o'){ x = (D.offen || []).find(o => o.titel === id); if(!x) return false;
+    v = vorgangVertrag(x); d = parseDate(x.frist); titel = x.titel; schritte = (x.todos || []).map(rein); warum = 'Laufender Vorgang mit mehreren offenen Punkten.';
+  } else { const e = zeitleiste90().find(y => evKeyZ(y) === k); if(!e) return false;
+    v = e.v; d = e.d; const kb = kuendbarkeit(v), n = evName(e), gek = /gekündigt/i.test(v.status || '');
+    titel = gek ? 'Vertragsende' : n === 'Kündigungsfrist' ? 'Behalten oder kündigen?' : n === 'Bindung endet' ? 'Erste Laufzeit endet' : n === 'Termin' ? 'Termin im Vertrag' : 'Vertrag verlängert sich';
+    schritte = gek ? ['Nichts zu kündigen, der Vertrag ist schon gekündigt.', 'Nach dem Ende die Schlussrechnung prüfen.']
+      : n === 'Kündigungsfrist' ? [`Kündigen: Die Kündigung muss bis ${fmt(d)} beim Anbieter sein.`, 'Behalten: nichts tun, der Vertrag läuft weiter.', 'Unsicher? Auf der Startseite nach unten wischen und Claude Alternativen suchen lassen.']
+      : n === 'Bindung endet' ? [`Du musst nichts tun. Ab ${fmt(d)} kannst du monatlich kündigen.`, 'Wer wechseln will, sucht jetzt schon Alternativen.']
+      : n === 'Termin' ? [v.naechsterTermin] : [v.fd && v.fd >= today ? `Kündigen geht noch bis ${fmt(v.fd)}.` : 'Die Kündigungsfrist dafür ist vorbei.', 'Ohne Kündigung läuft der Vertrag weiter.'];
+    if(n !== 'Termin') warum = [v.naechsterTermin ? 'Eingetragen: ' + v.naechsterTermin : '', kb && kb.text].filter(Boolean).join(' · ');
   }
-  else { openDock('termine'); const t = k.slice(2);
-    el = [...body.querySelectorAll(k.startsWith('r:') ? '[data-rem]' : '[data-vorg]')].find(x => (x.dataset.rem || x.dataset.vorg) === t); el = el ? el.closest('.row') : null;
-    if(el){ auf(el.closest('.sec').querySelector('h3 .klk')); const d = el.querySelector('details'); if(d) d.open = true; } }
-  if(!el) return;
-  el.classList.add('ziel'); if(knopf && knopf.tagName !== 'TEXTAREA') knopf.classList.add('zielk');
-  /* Platz unten, damit auch der letzte Eintrag nach oben rutschen kann */
-  const oben = x => x.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop, zu = Math.max(0, oben(el) - 12), p = document.createElement('div');
-  body.append(p); p.style.height = innerHeight + 'px';   /* das Fenster waechst mit dem Inhalt: erst auf volle Hoehe bringen, dann rechnen */
-  p.style.height = Math.max(0, zu + body.clientHeight - (body.scrollHeight - innerHeight)) + 'px'; body.scrollTop = zu;
-  if(knopf){ const u = oben(knopf) + knopf.offsetHeight + 16 - body.scrollTop - body.clientHeight; if(u > 0) body.scrollTop += u; }   /* langer Text: der Knopf muss zu sehen sein */
+  ansicht('aufgabe', k);
+  const kLink = art === 'v' && /^https:\/\/[^\s"'<>]+$/i.test(String(v.kuendigungsLink || '').trim()) ? String(v.kuendigungsLink).trim() : '', zu = art === 'r' && x.auftrag ? jobs.find(j => String(j.id) === String(x.auftrag)) : null;
+  const akt = (art === 'j' || art === 'r' ? aktionenHtml(x) : '') + (kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : '') + (art === 'r' && v && v.id === KIBA_ID ? '<div class="akt"><button data-kiba>Quartal abrechnen öffnen</button></div>' : '') + (zu ? `<div class="akt"><button class="sec2" data-aufg="j:${esc(zu.id)}">Dazu vorbereitet: ${esc(duAufgabe(zu) || zu.titel)}</button></div>` : '');
+  openSheet(`<div><h2>Aufgabe</h2><div class="k">${v ? esc(kurzName(v)) : 'ohne Vertrag'}</div></div>`,
+    `<div class="sec"><h3>Das ist zu tun</h3><div class="card"><div class="row auf">${d ? terminTag(d) : ''}<b class="at">${esc(titel)}</b>${schritte.length ? `<ol>${schritte.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}</div>${extra}${akt ? `<div class="row">${akt}</div>` : ''}${fertig ? `<div class="row"><div class="akt">${fertig}</div></div>` : ''}</div></div>` +
+    (warum ? `<div class="sec"><h3>Warum</h3><div class="card"><div class="row">${esc(warum)}</div></div></div>` : '') +
+    (hinter ? `<div class="sec"><h3>Hintergrund</h3><div class="card"><div class="row">${esc(hinter)}</div></div></div>` : '') +
+    (v ? `<div class="sec"><div class="card"><div class="row r90" data-v="${esc(v.id)}"><div class="ic">${iconInner(v)}</div><div class="t"><b>${esc(kurzName(v))}</b><span class="m">Zum Vertrag mit allen Unterlagen</span></div><span class="m">›</span></div></div></div>` : ''));
+  SHEETV = OFFENV = v ? v.id : null;
+  return true;
 }
+const vorgangVertrag = o => V.find(v => v.ordner && o.ordner && (o.ordner + '/').startsWith(String(v.ordner).replace(/\/$/, '') + '/'));
 /* Umsortieren mit weicher Bewegung: alte Lage merken, neu zeichnen, von dort an den neuen Platz gleiten */
 function weich(tun){
   const alle = () => [...document.querySelectorAll('#namen [data-k], #zeit .zt, #zeit .ze, #grid .app')], key = e => e.dataset.k || e.dataset.id || e.dataset.f, alt = new Map(alle().map(e => [key(e), e.getBoundingClientRect()]));
@@ -900,6 +911,7 @@ function ansicht(k, id, vid){
 function zurueck(){
   const n = NAV.pop(); if(!n){ closeSheet(); return; }
   if(n.k === 'vertrag') openVertrag(n.id);
+  else if(n.k === 'aufgabe') openAufgabe(n.id);
   else if(n.k === 'vgl'){ openVergleich(n.id, n.vid); SHEETV = n.vid; }
   else openDock(n.k);
   $('#sBody').scrollTop = n.y;
@@ -946,6 +958,7 @@ function aktionenHtml(j){
       return `<a href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}"${fremd.length ? ` data-fremd="${esc(fremd.join(', '))}"` : ''}>${ico('mail')} ${esc(x.titel || 'Mail')}${fremd.length ? fremdMarke(fremd.join(', ')) : ''}</a>`;
     }
     if(x.typ === 'datei' && x.pfad) return `<button class="sec2" data-open="${esc(x.pfad)}">${ico('doc')} ${esc(x.titel || 'Datei')}</button>`;
+    if(x.typ === 'tel' && x.nr) return `<a href="tel:${esc(String(x.nr).replace(/[^\d+]/g, ''))}">${ico('phone')} ${esc(x.titel || x.nr)}</a>`;
     if((x.typ === 'portal' || x.typ === 'link') && safeUrl(x.url)){
       const h = hostOf(safeUrl(x.url)), fremd = !bekannterHost(h);
       return `<a class="sec2" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer"${fremd ? ` data-fremd="${esc(h)}"` : ''}>${ico(x.typ === 'portal' ? 'key' : 'link')} ${esc(x.titel || 'Link')}${fremd ? fremdMarke(h) : ''}</a>`;
@@ -1105,7 +1118,7 @@ function openVertrag(id){
   b += kibaHtml(v);
   b += `<div class="sec"><h3>Vertrag</h3><div class="card">${facts.map(([k, x]) => `<div class="row kv"><span>${k}</span><span>${esc(x)}</span></div>`).join('')}${v.notiz ? `<div class="row">${esc(v.notiz)}</div>` : ''}${web ? `<div class="row"><a href="${esc(web)}" target="_blank" rel="noopener noreferrer">${a.login ? 'Zum Login' : 'Webseite'} ${esc(a.domain || '')} ↗</a></div>` : ''}</div></div>`;
   if(kb || kLink) b += `<div class="sec"><h3>Kündigung</h3><div class="card"><div class="row">${kb ? `${kbTag(kb)} <span>${esc(kbKurz(kb))}</span>` : ''}${kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : ''}${kb ? `<details class="mehr"><summary>Details</summary>${esc(kb.text)}</details>` : ''}</div></div><div class="recht">⚖ Keine Rechtsberatung</div></div>`;
-  if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row">${terminTag(parseDate(r.datum))} <span class="rt">${esc(r.text)}</span>${remKnopf(r)}</div>`).join('')}</div></div>`;
+  if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row" data-aufg="r:${esc(r.id)}">${terminTag(parseDate(r.datum))} <span class="rt">${esc(r.text)}</span>${remKnopf(r)}</div>`).join('')}</div></div>`;
   if(verlauf.length) b += `<div class="sec"><h3>Verlauf</h3><div class="card">${verlauf.map(e => `<div class="row">${neuKeys.has(evKey(v, e)) ? '<span class="neu">neu</span>' : ''}<span class="m">${fmt(parseDate(e.datum))}</span><div>${esc(e.text)}</div></div>`).join('')}</div></div>`;
   const vgl = vergleicheZu(v).sort((a, b) => String(b.daten.datum || '').localeCompare(String(a.daten.datum || '')));
   if(vgl.length) b += `<div class="sec"><h3>Vergleiche</h3><div class="card">${vgl.map(c => { const an = c.daten.angebote || [], cb = Math.max(0, ...an.map(a => num(a.cashback) || 0)); return `<div class="row" data-cmp="${D.vergleiche.indexOf(c)}"><b>${esc(c.titel)}</b>${cb > 0 ? ` <span class="tag t-cb">bis ${eur(cb)} Cashback</span>` : ''}<div class="m">${an.length} Angebote${c.daten.datum ? ' · ' + fmt(parseDate(c.daten.datum)) : ''}</div></div>`; }).join('')}</div></div>`;
@@ -1219,14 +1232,14 @@ function renderScan(){
   };
 }
 /* Erinnerung abhaken: bleibt bis zum Schliessen durchgestrichen stehen, Knopf wird zu Rueckgaengig */
-const remKnopf = r => `<div class="akt"><button class="sec2" data-rem="${esc(r.id)}">✓ Erledigt</button></div>`;
-function terminTag(d){ if(!d) return ''; const n = days(d); const c = n < 0 ? '' : n <= 14 ? 't-bad' : n <= 60 ? 't-warn' : ''; return `<span class="tag ${c}">${fmt(d)} · ${n < 0 ? 'vorbei' : n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen'}</span>`; }
+const remKnopf = r => `<div class="akt"><button data-aufg="r:${esc(r.id)}">Was ist zu tun?</button><button class="sec2" data-rem="${esc(r.id)}">✓ Erledigt</button></div>`;
+function terminTag(d){ if(!d) return ''; const n = days(d); const c = n <= 14 ? 't-bad' : n <= 60 ? 't-warn' : ''; return `<span class="tag ${c}">${fmt(d)} · ${n < 0 ? 'überfällig' : n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen'}</span>`; }
 function termineListe(){
   const out = [];
   V.filter(v => v.fd && !v.fremd).forEach(v => out.push({d: v.fd, n: days(v.fd), text: `${kurzName(v)}: ${v.naechsterTermin || v.status}`, v, frist: true}));
   reminders.filter(r => !r.done && parseDate(r.datum)).forEach(r => { const d = parseDate(r.datum); out.push({d, n: days(d), text: r.text, rem: r, v: vById(String(r.ref))}); });
   (D.offen || []).filter(o => o.frist).forEach(o => { const d = parseDate(o.frist); if(d) out.push({d, n: days(d), text: o.titel}); });
-  return out.filter(t => t.n >= -7).sort((a,b) => a.d - b.d);
+  return out.filter(t => t.rem || t.n >= -7).sort(   /* offene Erinnerungen bleiben sichtbar, bis sie erledigt sind */(a,b) => a.d - b.d);
 }
 function openDock(k){
   if(k === 'scan'){ merken(); openScan(); return; }
@@ -1237,7 +1250,7 @@ function openDock(k){
     klappKategorien('du');
   } else if(k === 'termine'){
     /* Vertragsfristen stehen schon in „Nächste 90 Tage“ – unten nur Erinnerungen und Vorgänge */
-    const l = termineListe().filter(t => t.n <= 90 && !t.frist), pkt = t => { const o = !t.rem && (D.offen || []).find(x => x.titel === t.text); return o && (o.todos || []).length ? `<details class="mehr"><summary>${o.todos.length} offene Punkte</summary><ul style="margin:6px 0 0;padding-left:18px">${o.todos.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''; };
+    const l = termineListe().filter(t => t.n <= 90 && !t.frist);
     /* Nächste 90 Tage: Kacheln mit Kostensumme (eigene Verträge; Fremdverträge getrennt) */
     const ev = zeitleiste90(), summe = vs => vs.filter(v => v.kosten != null).reduce((s, v) => s + v.kosten, 0);
     const alle = [...new Set(ev.map(e => e.v))];
@@ -1247,8 +1260,8 @@ function openDock(k){
     const z90 = `<div class="sec"><h3>Nächste 90 Tage · bis ${fmt(addDays(today, 90))}</h3><div class="tiles">${kachel(0, 14, '0–14 Tage', 't-bad')}${kachel(15, 30, '15–30 Tage', 't-warn')}${kachel(31, 90, '31–90 Tage', '')}</div>
       <div class="sum">${alle.length ? `Zusammen <b>${eur(summe(eigene))}</b> pro Monat${fremde.length ? ` <span class="m">· + ${eur(summe(fremde))} fremd</span>` : ''}` : 'Nichts fällig ✓'}</div>
       ${ev.length ? `<div class="card" style="margin-top:8px">${ev.map(e => { const n = days(e.d), c = n <= 14 ? 't-bad' : n <= 30 ? 't-warn' : '';
-        return `<div class="row r90" data-v="${esc(e.v.id)}"><div class="ic">${iconInner(e.v)}</div><div class="t"><b>${esc(kurzName(e.v))}</b><span class="m">${e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : 'Verlängerung'}${e.mon ? ' · monatlich kündbar' : ''}${e.v.fremd ? ' · fremd' : ''}</span></div><div style="text-align:right"><span class="tag ${c}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : fmt(e.d).slice(0, 6)}</span>${e.v.kosten != null ? `<div class="p">${eur(e.v.kosten)}</div>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
-    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => `<div class="row"${t.v ? ` data-v="${esc(t.v.id)}"` : ''}>${terminTag(t.d)}<div class="rt"${t.rem ? '' : ` data-vorg="${esc(t.text)}"`}>${esc(t.text)}</div>${t.rem ? remKnopf(t.rem) : pkt(t)}</div>`).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
+        return `<div class="row r90" data-aufg="${esc(evKeyZ(e))}"><div class="ic">${iconInner(e.v)}</div><div class="t"><b>${esc(kurzName(e.v))}</b><span class="m">${evName(e)}${e.mon ? ' · monatlich kündbar' : ''}${e.v.fremd ? ' · fremd' : ''}</span></div><div style="text-align:right"><span class="tag ${c}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : fmt(e.d).slice(0, 6)}</span>${e.v.kosten != null ? `<div class="p">${eur(e.v.kosten)}</div>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
+    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => `<div class="row" data-aufg="${esc(t.rem ? 'r:' + t.rem.id : 'o:' + t.text)}">${terminTag(t.d)}<div class="rt">${esc(t.text)}</div>${t.rem ? remKnopf(t.rem) : `<div class="akt"><button data-aufg="${esc('o:' + t.text)}">Was ist zu tun?</button></div>`}</div>`).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
     klappKategorien('termine', ['Nächste 90 Tage', 'Erinnerungen']);
   } else if(k === 'claude'){
     const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
@@ -1393,9 +1406,11 @@ $('#sBody').addEventListener('click', async e => {
     if(ok !== false) toast(fertig ? 'Erinnerung erledigt.' : 'Erinnerung wieder offen.');
     return;
   }
+  if(e.target.closest('[data-kiba]')){ merken(); openVertrag(KIBA_ID); const s = [...document.querySelectorAll('#sBody h3 .klk')].find(x => x.querySelector('.kt').textContent === 'Quartal abrechnen'); if(s && s.getAttribute('aria-expanded') !== 'true') s.click(); if(s) $('#sBody').scrollTop = s.closest('.sec').offsetTop - 12; return; }
+  const au = e.target.closest('[data-aufg]'); if(au && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-aufg]'))){ merken(); openAufgabe(au.dataset.aufg); return; }
   const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ if(e.target.closest('button[data-v]') && NAV.length) zurueck(); else{ merken(); openVertrag(v.dataset.v); } return; }
   const d = e.target.closest('[data-du]');
-  if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); await speichern(); toast('Abgehakt.'); const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
+  if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); await speichern(); toast('Abgehakt.'); if(VIEW && VIEW.k === 'aufgabe'){ zurueck(); return; } const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
   const a = e.target.closest('[data-antwbtn]');
   if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); await speichern(); toast('Antwort gesendet.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
 });
@@ -1493,7 +1508,7 @@ $('#bEdit').onclick = () => { EDIT = !EDIT; render(); };
 $('#bNewFolder').onclick = async () => { const nf = {t: 'f', id: 'f' + Date.now().toString(36), name: 'Neuer Ordner', ids: []}; LAYOUT.items.unshift(nf); await speichereLayout(); render(); openFolder(nf.id); };
 $('#hSub').addEventListener('click', e => { if(e.target.closest('#bReload')) start(true); });
 $('#namen').addEventListener('click', e => { const b = e.target.closest('[data-person]'); if(!b) return; const p = b.dataset.person; weich(() => { if(!AUS.delete(p)) AUS.add(p); LS.set('aus', [...AUS]); render(); $('#namen').scrollLeft = 0; }); });
-$('#zeit').addEventListener('click', e => { const b = e.target.closest('[data-ziel]'); if(b) zumZiel(b.dataset.ziel, b.dataset.zv); });
+$('#zeit').addEventListener('click', e => { const b = e.target.closest('[data-ziel]'); if(b){ merken(); openAufgabe(b.dataset.ziel); } });
 $('#bLogout').hidden = MODE !== 'onedrive';
 $('#bLogout').onclick = () => { if(confirm('Abmelden und die App-Daten auf diesem Gerät löschen (Anmeldung, Anordnung, Gelesen-Markierungen)?\n\nIn OneDrive bleibt alles erhalten.')) AUTH.logout(); };
 
