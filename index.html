@@ -103,8 +103,7 @@ html{ background:var(--bg2); }
 #dock .d-claude .ic{ background:linear-gradient(165deg,#a07bff,#5a3fd6); }
 #dock .d-claude .ic .i{ fill:currentColor; stroke-width:1.2; }
 #dock .d-suche .ic{ background:linear-gradient(165deg,#6fb8ff,#1468e0); }
-#dock .d-anfrage .ic{ background:linear-gradient(165deg,#ffb04a,#f0611e); }
-#dock .d-anfrage .ic .i{ transform:translate(-4%, 4%); }
+#dock .d-scan .ic{ background:linear-gradient(165deg,#6fb8ff,#1468e0); }
 #dock .d-termine .ic{ background:#fff; color:#1c1c1e; flex-direction:column; justify-content:flex-start; padding-top:calc(var(--icon) * .1); }
 .calic b{ display:block; color:#ff3b30; font-size:calc(var(--icon) * .17); font-weight:600; line-height:1; text-align:center; }
 .calic span{ display:block; font-size:calc(var(--icon) * .44); font-weight:300; line-height:1.05; text-align:center; letter-spacing:-1px; }
@@ -230,8 +229,22 @@ body.spot-on{ overflow:hidden; }
 .r90 .t{ flex:1; min-width:0; }
 .r90 .t b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .r90 .p{ font-weight:600; white-space:nowrap; font-size:14px; }
-#editbar{ display:none; }
-.edit #editbar{ display:flex; }
+/* Kopf: Knöpfe nur beim Bearbeiten (Symbol lange drücken) */
+.top .acts{ display:none; } .edit .top .acts{ display:flex; } #editbar{ display:flex; }
+.top .sub button.stand{ padding:6px 4px; }
+/* Namen: antippen blendet die Verträge der Person aus und ein */
+#namen{ display:flex; gap:8px; overflow-x:auto; padding:2px 20px 10px; scrollbar-width:none; } #namen::-webkit-scrollbar, #zeit::-webkit-scrollbar{ display:none; }
+.nm{ flex:none; display:flex; flex-direction:column; align-items:flex-start; min-height:44px; justify-content:center; padding:5px 14px; border-radius:16px; background:var(--glass2); font-size:14px; font-weight:600; line-height:1.25; transition:opacity .25s, background .25s; }
+.nm small{ font-size:12px; font-weight:400; opacity:.85; } .nm[aria-pressed="false"]{ background:var(--glass); opacity:.5; } .nm[aria-pressed="false"] b{ text-decoration:line-through; } .nm b{ font-weight:600; }
+/* Zeitstrahl: je Tag eine Gruppe, Karten in bis zu drei Zeilen */
+#zeit{ display:flex; align-items:flex-start; overflow-x:auto; padding:0 20px 12px; scrollbar-width:none; }
+.zt{ flex:none; position:relative; padding-right:14px; } .zt::before{ content:""; position:absolute; left:0; right:0; top:30px; height:2px; background:rgba(255,255,255,.3); }
+.zt .zd{ position:sticky; left:0; display:inline-block; font-size:13px; font-weight:600; height:24px; white-space:nowrap; } .zt .zd i{ position:absolute; left:0; top:25px; width:12px; height:12px; border-radius:50%; background:#fff; } .zt.rot .zd i{ background:var(--red); } .zt.gelb .zd i{ background:var(--orange); }
+.zk{ display:grid; grid-template-rows:repeat(3, 50px); grid-auto-flow:column; grid-auto-columns:184px; gap:6px; margin-top:18px; } .zk.n1{ grid-template-rows:50px; } .zk.n2{ grid-template-rows:repeat(2, 50px); }
+.ze{ display:flex; align-items:center; gap:8px; min-width:0; padding:6px 10px 6px 7px; border-radius:14px; background:var(--glass); text-align:left; transition:transform .25s var(--spring); } .ze:active{ transform:scale(.96); }
+.ze .ic{ --icon:34px; flex:none; box-shadow:none; } .ze .ic > .i{ color:#1c1c1e; } .ze .zx{ flex:1; min-width:0; } .ze .z1{ display:flex; gap:6px; font-size:13px; font-weight:600; line-height:1.25; } .ze .z1 span:first-child, .ze .z2{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ze .z1 span:first-child{ flex:1; } .ze .z1 .zp{ flex:none; font-weight:400; } .ze .z2{ font-size:12px; opacity:.85; line-height:1.3; }
+.edit #namen, .edit #zeit{ display:none; } #namen:empty, #zeit:empty{ display:none; }
+.row.ziel{ animation:ziel 1.6s ease; } @keyframes ziel{ 0%, 60%{ background:rgba(10,132,255,.22) } }
 /* Klappbare Kategorien im Vertragsfenster */
 .sec.kl{ margin-top:10px; background:var(--card); border-radius:12px; overflow:hidden; }
 .sec.kl > h3{ margin:0; font-size:16px; text-transform:none; letter-spacing:0; color:var(--text); }
@@ -251,15 +264,14 @@ body.spot-on{ overflow:hidden; }
 <body>
 <div id="home">
   <div class="top">
-    <h1 id="hTitle">Verträge</h1>
     <div class="acts">
       <span id="editbar" style="gap:8px"><button class="pillbtn" id="bNewFolder">＋ Ordner</button><button class="pillbtn" id="bLogout" hidden>Abmelden</button></span>
-      <button class="pillbtn" id="bScan" title="Dokument scannen" aria-label="Dokument scannen"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
-      <button class="pillbtn" id="bReload" title="Neu laden" aria-label="Neu laden"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
-      <button class="pillbtn" id="bEdit">Bearbeiten</button>
+      <button class="pillbtn on" id="bEdit">Fertig</button>
     </div>
     <div class="sub" id="hSub"></div>
   </div>
+  <div id="namen" role="group" aria-label="Verträge nach Person ein- und ausblenden"></div>
+  <div id="zeit" aria-label="Zeitstrahl der Aufgaben"></div>
   <div id="grid"></div>
 </div>
 <div id="dock"></div>
@@ -728,13 +740,70 @@ const vById = id => V.find(v => v.id === id);
    Darstellung
    ===================================================================== */
 let EDIT = false, OPENF = null;
+/* --- Personen: je Inhaber ein Knopf; ausgeblendete Personen werden auf dem Geraet gemerkt --- */
+let AUS = new Set(LS.get('aus', []) || []);
+const gemeinsam = () => EIGENE.find(n => /&/.test(n)) || '';
+const person = v => String(v.inhaber || '').trim() || gemeinsam();
+const sichtbar = v => !!v && !AUS.has(person(v));
+/* Kosten heute wie im Cockpit: aktive, schon begonnene Vertraege plus gekuendigte, die noch laufen */
+const laeuftHeute = v => { const s = String(v.status || '').toLowerCase(), e = parseDate(v.status) || parseDate(v.naechsterTermin);
+  if(v.kosten == null) return false; if(s.includes('gekündigt')) return !!e && e >= today; return /^(aktiv|neu)/.test(s) && !/^aktiv\?/.test(s) && (!v.bd || v.bd <= today); };
+const kostenHeute = vs => vs.filter(laeuftHeute).reduce((s, v) => s + v.kosten, 0);
+function namenHtml(){
+  const g = new Map(); V.forEach(v => { const p = person(v); if(!g.has(p)) g.set(p, []); g.get(p).push(v); });
+  if(g.size < 2) return '';
+  /* eingeblendete zuerst, eigene vor fremden, dann nach Kosten */
+  return [...g].map(([p, vs]) => ({p, aus: AUS.has(p), fremd: vs[0].fremd, k: kostenHeute(vs)})).sort((a, b) => a.aus - b.aus || a.fremd - b.fremd || b.k - a.k || a.p.localeCompare(b.p, 'de'))
+    .map(x => `<button class="nm" data-k="p:${esc(x.p)}" data-person="${esc(x.p)}" aria-pressed="${!x.aus}"><b>${esc(x.p === gemeinsam() ? 'Gemeinsam' : x.p.split(/\s+/)[0])}</b><small>${eur(x.k)}</small></button>`).join('');
+}
+/* --- Zeitstrahl: offene Aufgaben (ohne Datum = "Offen"), Erinnerungen, Vorgaenge und Vertragstermine der naechsten 90 Tage --- */
+function zeitEintraege(){
+  const l = [], vorg = o => V.find(v => v.ordner && o.ordner && (o.ordner + '/').startsWith(String(v.ordner).replace(/\/$/, '') + '/'));
+  duJobs().sort((a, b) => (b.ts || b.id) - (a.ts || a.id)).forEach(j => { const d = parseDate(duAufgabe(j)); l.push({k: 'j:' + j.id, d: d && d >= today ? d : null, v: jobVertrag(j), t: j.titel, s: duAufgabe(j)}); });
+  termineListe().filter(t => !t.frist && t.n <= 90).forEach(t => l.push(t.rem ? {k: 'r:' + t.rem.id, d: t.d, v: t.v, t: t.text, s: t.text} : {k: 'o:' + t.text, d: t.d, v: vorg((D.offen || []).find(o => o.titel === t.text) || {}), t: t.text, s: t.text}));
+  zeitleiste90().forEach(e => l.push({k: `v:${e.v.id}:${e.typ}:${+e.d}`, d: e.d, v: e.v, t: '', s: e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : /^Termin/.test(e.text) ? 'Termin' : 'Verlängerung'}));
+  return l.filter(x => !x.v || sichtbar(x.v)).sort((a, b) => (a.d ? +a.d : 0) - (b.d ? +b.d : 0));
+}
+function zeitHtml(){
+  const g = new Map(); zeitEintraege().forEach(x => { const k = x.d ? String(+x.d) : 'offen'; if(!g.has(k)) g.set(k, []); g.get(k).push(x); });
+  return [...g].map(([k, l]) => {
+    const n = k === 'offen' ? null : days(l[0].d), tag = n === null ? `Offen (${l.length})` : n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? `Überfällig, ${fmt(l[0].d).slice(0, 6)}` : fmt(l[0].d).slice(0, n > 300 ? 10 : 6);
+    return `<div class="zt${n !== null && n <= 3 ? ' rot' : n === null || n <= 14 ? ' gelb' : ''}" data-k="t:${k}"><div class="zd">${tag}<i></i></div><div class="zk${l.length < 3 ? ' n' + l.length : ''}">${l.map(x =>
+      `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${x.v ? iconInner(x.v) : ico('check')}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2" style="display:block">${esc(x.v || x.s !== x.t ? x.s : x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang')}</span></span></button>`).join('')}</div></div>`;
+  }).join('');
+}
+/* Vom Zeitstrahl zur Aufgabe: Auftrag aufgeklappt, Erinnerung bzw. Frist im Vertrag, sonst Termine */
+function zumZiel(k, vid){
+  merken(); let el = null;
+  const auf = b => { if(b && b.getAttribute('aria-expanded') !== 'true'){ const n = b.classList.contains('kj') ? b.nextElementSibling : b.closest('.sec').querySelector('.kb'); n.hidden = false; b.setAttribute('aria-expanded', 'true'); } };
+  if(k.startsWith('j:')){ openDock('du'); el = [...document.querySelectorAll('#sBody .row[data-job]')].find(r => r.dataset.job === k.slice(2)); if(el) auf(el.querySelector('.kj')); }
+  else if(vid){
+    openVertrag(vid); const namen = k.startsWith('r:') ? ['Erinnerungen'] : k.startsWith('v:') ? ['Kündigung', 'Vertrag'] : ['Vertrag'];
+    const b = namen.map(n => [...document.querySelectorAll('#sBody h3 .klk')].find(x => x.querySelector('.kt').textContent === n)).find(Boolean);
+    if(b){ auf(b); el = (k.startsWith('r:') && [...b.closest('.sec').querySelectorAll('[data-rem]')].find(x => x.dataset.rem === k.slice(2)) || {closest: () => null}).closest('.row') || b.closest('.sec'); }
+  }
+  else openDock('termine');
+  if(el){ if(el.classList.contains('row')) el.classList.add('ziel'); $('#sBody').scrollTop = Math.max(0, el.getBoundingClientRect().top - $('#sBody').getBoundingClientRect().top - 12); }
+}
+/* Umsortieren mit weicher Bewegung: alte Lage merken, neu zeichnen, von dort an den neuen Platz gleiten */
+function weich(tun){
+  const alle = () => [...document.querySelectorAll('#namen [data-k], #zeit .zt, #zeit .ze, #grid .app')], key = e => e.dataset.k || e.dataset.id || e.dataset.f, alt = new Map(alle().map(e => [key(e), e.getBoundingClientRect()]));
+  tun(); if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const o = {duration: 420, easing: 'cubic-bezier(.32,.72,0,1)'};
+  alle().forEach(e => {
+    if(e.classList.contains('zt')) return;   /* Gruppen selbst nicht bewegen, sonst verschieben sich die Karten doppelt */
+    const a = alt.get(key(e)), n = e.getBoundingClientRect();
+    if(!a) e.animate([{opacity: 0, transform: 'scale(.85)'}, {opacity: 1, transform: 'none'}], o);
+    else if(Math.abs(a.left - n.left) > 1 || Math.abs(a.top - n.top) > 1) e.animate([{transform: `translate(${a.left - n.left}px, ${a.top - n.top}px)`}, {transform: 'none'}], o);
+  });
+}
 function appHtml(x){
   if(typeof x === 'string'){
     const v = vById(x); if(!v) return '';
     const n = badgeOf(v), du = duOf(v);
     return `<div class="app${v.fremd ? ' fremd' : ''}${v.ende ? ' ende' : ''}" data-id="${esc(v.id)}"><div class="ic">${iconInner(v)}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(kurzName(v))}${telArt(v)}</div></div>`;
   }
-  const vs = x.ids.map(vById).filter(Boolean);
+  const vs = x.ids.map(vById).filter(v => v && (EDIT || sichtbar(v)));
   const n = vs.reduce((s, v) => s + badgeOf(v), 0), du = vs.reduce((s, v) => s + duOf(v), 0);
   return `<div class="app folder" data-f="${esc(x.id)}"><div class="ic">${vs.slice(0, 9).map(v => `<span class="mini">${iconInner(v)}</span>`).join('')}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(x.name)}</div></div>`;
 }
@@ -750,23 +819,24 @@ function telArt(v){
 }
 function render(){
   document.body.classList.toggle('edit', EDIT);
-  $('#bEdit').textContent = EDIT ? 'Fertig' : 'Bearbeiten'; $('#bEdit').classList.toggle('on', EDIT);
-  $('#grid').innerHTML = LAYOUT.items.map(appHtml).join('');
+  $('#grid').innerHTML = LAYOUT.items.filter(x => EDIT || (typeof x === 'string' ? sichtbar(vById(x)) : !x.ids.length || x.ids.some(i => sichtbar(vById(i))))).map(appHtml).join('');
+  $('#namen').innerHTML = namenHtml(); $('#zeit').innerHTML = zeitHtml();
   const du = duJobs().length, termine = termineListe().filter(t => t.n <= 14).length;
   const heute = new Date(), kal = `<div class="calic"><b>${heute.toLocaleDateString('de-DE', {weekday: 'short'})}</b><span>${heute.getDate()}</span></div>`;
   $('#dock').innerHTML = [
-    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['anfrage', ico('send'), 'Anfrage', 0]   /* Suche: nach unten wischen oder Anfrage; Auftragsliste: unten in Fuer dich */
+    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['scan', ico('camera'), 'Scannen', 0]   /* Suche und Anfrage an Claude: nach unten wischen; Auftragsliste: unten in Fuer dich */
   ].map(([k, i, l, n]) => `<div class="app d-${k}" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${k === 'du' ? ' du' : ''}">${n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
   if(!render.intro && LAYOUT.items.length){ render.intro = true; const g = $('#grid'); [...g.children].forEach((el, i) => el.style.animationDelay = Math.min(i, 24) * 22 + 'ms'); g.classList.add('intro'); setTimeout(() => g.classList.remove('intro'), 1400); }
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
-  $('#hSub').innerHTML = `<span class="chip">${V.filter(v => !v.fremd && !v.ende).length} aktiv</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<span class="stand">${standText(D.stand)}</span>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
+  const da = V.filter(sichtbar), eig = da.filter(v => !v.fremd), basis = eig.length ? eig : da;
+  $('#hSub').innerHTML = `<span class="chip">${basis.filter(v => !v.ende).length} aktiv</span><span class="chip">${eur(kostenHeute(basis))} / Monat</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<button class="stand" id="bReload" title="Neu laden" aria-label="${standText(D.stand)}, neu laden">${standText(D.stand)} ↻</button>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
   if(OPENF) renderFolder();
 }
 function renderFolder(){
   const f = LAYOUT.items.find(x => x.id === OPENF);
   if(!f){ closeFolder(); return; }
   $('#folName').innerHTML = EDIT ? `<input class="fname" id="folInput" value="${esc(f.name)}">` : `<div class="fname">${esc(f.name)}</div>`;
-  $('#folBox').innerHTML = f.ids.map(appHtml).join('') || '<div style="opacity:.8;padding:10px">Leer</div>';
+  $('#folBox').innerHTML = f.ids.filter(i => EDIT || sichtbar(vById(i))).map(appHtml).join('') || '<div style="opacity:.8;padding:10px">Leer</div>';
   $('#folHint').textContent = EDIT ? 'Symbol aus dem Feld ziehen = aus dem Ordner nehmen' : '';
   $('#fol').classList.add('on');
   const inp = $('#folInput'); if(inp) inp.onchange = () => { f.name = inp.value.trim() || f.name; speichereLayout(); render(); };
@@ -1140,7 +1210,8 @@ function termineListe(){
   return out.filter(t => t.n >= -7).sort((a,b) => a.d - b.d);
 }
 function openDock(k){
-  if(k !== 'anfrage') ansicht(k);
+  if(k === 'scan'){ merken(); openScan(); return; }
+  ansicht(k);
   if(k === 'du'){
     const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
     openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(j => jobHtml(j, true)).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`);
@@ -1169,7 +1240,6 @@ function openDock(k){
       `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
     klappKategorien('claude', ['Neuer Auftrag', 'Offen']);
     $('#qSend').onclick = async e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; jobs.push({id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}); await speichern(); toast('Gesendet.'); openDock('claude'); };
-  } else if(k === 'anfrage'){ openSpot();
   }
 }
 /* --- Suchindex: Vertraege (feldweise), Dokumente, Erinnerungen, Verlauf, Auftraege, Vergleiche. Wird beim Oeffnen des Feldes gebaut.
@@ -1402,8 +1472,9 @@ $('#dock').addEventListener('click', e => { const el = e.target.closest('[data-d
 document.addEventListener('contextmenu', e => { if(e.target.closest('.app')) e.preventDefault(); });
 $('#bEdit').onclick = () => { EDIT = !EDIT; render(); };
 $('#bNewFolder').onclick = async () => { const nf = {t: 'f', id: 'f' + Date.now().toString(36), name: 'Neuer Ordner', ids: []}; LAYOUT.items.unshift(nf); await speichereLayout(); render(); openFolder(nf.id); };
-$('#bReload').onclick = () => start(true);
-$('#bScan').onclick = () => openScan();
+$('#hSub').addEventListener('click', e => { if(e.target.closest('#bReload')) start(true); });
+$('#namen').addEventListener('click', e => { const b = e.target.closest('[data-person]'); if(!b) return; const p = b.dataset.person; weich(() => { if(!AUS.delete(p)) AUS.add(p); LS.set('aus', [...AUS]); render(); $('#namen').scrollLeft = 0; }); });
+$('#zeit').addEventListener('click', e => { const b = e.target.closest('[data-ziel]'); if(b) zumZiel(b.dataset.ziel, b.dataset.zv); });
 $('#bLogout').hidden = MODE !== 'onedrive';
 $('#bLogout').onclick = () => { if(confirm('Abmelden und die App-Daten auf diesem Gerät löschen (Anmeldung, Anordnung, Gelesen-Markierungen)?\n\nIn OneDrive bleibt alles erhalten.')) AUTH.logout(); };
 
