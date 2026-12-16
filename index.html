@@ -74,16 +74,18 @@ html{ background:var(--bg2); }
 .ic{ width:var(--icon); height:var(--icon); border-radius:calc(var(--icon) * .225); background:#fff; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.25); }
 .ic img{ width:76%; height:76%; object-fit:contain; border-radius:6px; }
 .ic img.kachel, .folder .ic .mini img.kachel{ width:100%; height:100%; border-radius:inherit; }
-.ic .ini{ width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:calc(var(--icon) * .36); color:#fff; letter-spacing:.5px; }
+.ic .ini{ width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:calc(var(--icon) * .56); line-height:1; }
 .app .lbl{ font-size:11.5px; line-height:1.2; text-align:center; max-width:calc(var(--icon) + 18px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.5); }
 .app .lbl .tel{ opacity:.8; }
 .app.ende .ic{ filter:saturate(.45); }
 .badge{ position:absolute; top:-6px; right:-6px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--red); color:#fff; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.3); z-index:2; }
 .badge.du{ background:var(--orange); }
-.folder .ic{ background:var(--glass2); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:1fr; gap:3px; padding:7px; align-content:start; }
+.folder .ic{ background:var(--glass2); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:3px; padding:7px; }
 .folder .ic .mini{ background:#fff; border-radius:3px; display:flex; align-items:center; justify-content:center; overflow:hidden; aspect-ratio:1; }
 .folder .ic .mini img{ width:85%; height:85%; border-radius:1px; }
-.folder .ic .mini .ini{ font-size:7px; border-radius:3px; }
+/* volle Kacheln ohne weissen Rand dahinter */
+.ic:has(> img.kachel), .ic:has(> .ini:not([hidden])), .folder .ic .mini:has(> img.kachel), .folder .ic .mini:has(> .ini:not([hidden])){ background:none; }
+.folder .ic .mini .ini{ font-size:10px; border-radius:3px; }
 /* Bearbeiten (Wackeln) */
 @keyframes wob{ 0%{transform:rotate(-1.6deg)} 50%{transform:rotate(1.6deg)} 100%{transform:rotate(-1.6deg)} }
 .edit .app .ic{ animation:wob .28s infinite; }
@@ -235,7 +237,10 @@ body.spot-on{ overflow:hidden; }
 /* Namen: antippen blendet die Verträge der Person aus und ein */
 #namen{ display:flex; gap:8px; overflow-x:auto; padding:2px 20px 10px; scrollbar-width:none; } #namen::-webkit-scrollbar, #zeit::-webkit-scrollbar{ display:none; }
 .nm{ flex:none; display:flex; flex-direction:column; align-items:flex-start; min-height:44px; justify-content:center; padding:5px 14px; border-radius:16px; background:var(--glass2); font-size:14px; font-weight:600; line-height:1.25; transition:opacity .25s, background .25s; }
-.nm small{ font-size:12px; font-weight:400; opacity:.85; } .nm[aria-pressed="false"]{ background:var(--glass); opacity:.5; } .nm[aria-pressed="false"] b{ text-decoration:line-through; } .nm b{ font-weight:600; } .nm[aria-pressed="true"] b::after, .lg button[aria-pressed="true"]::after{ content:"✓"; margin-left:6px; font-weight:700; color:#7ee0a1; } .lg button[aria-pressed="true"]::after{ margin-left:0; }
+.nm small{ font-size:12px; font-weight:400; opacity:.85; } .nm[aria-pressed="false"]{ background:var(--glass); opacity:.5; } .nm[aria-pressed="false"] b{ text-decoration:line-through; } .nm b{ font-weight:600; } .nm[aria-pressed="true"] b::after{ content:"✓"; margin-left:6px; font-weight:700; color:#7ee0a1; }
+.nm b i{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:7px; }
+/* Kosten heute je Person als Leiste, Farben wie die Punkte an den Namen */
+#balken{ display:flex; gap:3px; height:12px; margin:4px 20px 10px; border-radius:6px; overflow:hidden; } #balken i{ display:block; min-width:4px; transition:flex-grow .4s; } .edit #balken, #balken:empty{ display:none; }
 /* Zeitstrahl: je Tag eine Gruppe, Karten in bis zu drei Zeilen */
 #zeit{ display:flex; align-items:flex-start; overflow-x:auto; padding:0 20px 12px; scrollbar-width:none; }
 .zt{ flex:none; position:relative; padding-right:14px; } .zt::before{ content:""; position:absolute; left:0; right:0; top:30px; height:2px; background:rgba(255,255,255,.3); }
@@ -272,6 +277,7 @@ body.spot-on{ overflow:hidden; }
     </div>
     <div class="sub" id="hSub"></div>
   </div>
+  <div id="balken" aria-hidden="true"></div>
   <div id="namen" role="group" aria-label="Verträge nach Person ein- und ausblenden"></div>
   <div id="zeit" aria-label="Zeitstrahl der Aufgaben"></div>
   <div id="grid"></div>
@@ -501,7 +507,8 @@ async function ladeDaten(){
   await Promise.all((D.logos || []).map(async l => {
     if(!l.datei) return;
     const url = await SRC.logo(l.datei), k = KACHEL[l.datei], x = neueLogos[l.muster.toLowerCase()] = {...l, url: k || url, kachel: !!k};
-    if(url && !k) offenK.push(async () => { const n = await logoKachel(url); if(n){ KACHEL[l.datei] = n; x.url = n; x.kachel = true; } });
+    if(url && !k) offenK.push(async () => { const n = await logoKachel(url); if(n){ KACHEL[l.datei] = n; x.url = n; x.kachel = true; document.querySelectorAll('.ic img').forEach(i => { if(i.getAttribute('src') === url){ i.src = n; i.className = 'kachel'; } }); } });
+
   }));
   LOGOS = neueLogos;
   if(offenK.length) Promise.all(offenK.map(f => f())).then(() => { if(LAYOUT && !drag) render(); });
@@ -640,11 +647,6 @@ const duOf = v => jobsZu(v).filter(j => duAufgabe(j)).length;
 const anbieterInfo = name => { const n = String(name || '').toLowerCase(), pos = x => n.indexOf(String(x.muster).toLowerCase());
   const l = (D.logos || []).filter(x => x.muster && pos(x) >= 0).sort((a, b) => pos(a) - pos(b) || b.muster.length - a.muster.length)[0];
   return l ? LOGOS[l.muster.toLowerCase()] || l : null; };
-function initialen(name){
-  const w = String(name || '').replace(/\(.*?\)/g, '').replace(/['’]/g, '').replace(/[^A-Za-zÄÖÜäöüß0-9]+/g, ' ').trim().split(' ').filter(Boolean);
-  if(!w.length) return '?';
-  return (w.length > 1 && !/^(gmbh|ag|se|ev|kg|co)$/i.test(w[1]) ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase();
-}
 function farbe(s){ let h = 0; for(const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `linear-gradient(165deg, hsl(${h} 58% 58%), hsl(${(h + 18) % 360} 52% 38%))`; }
 /* Symbole als kleine SVG-Strichzeichnungen (24er Raster) */
 const ICO = {
@@ -694,9 +696,14 @@ async function logoKachel(url){
 }
 function iconInner(v){
   const a = anbieterInfo(v.anbieter), url = a && a.url;
-  const i = initialen(v.anbieter), kat = (KAT_ICON.find(([k]) => String(v.kategorie || '').includes(k)) || [0, '📄'])[1];
-  const ini = `<span class="ini" style="background:${farbe(i === '?' ? String(v.kategorie || 'Vertrag') : v.anbieter)}"${url ? ' hidden' : ''}>${esc(i === '?' ? kat : i)}</span>`;
+  const kat = (KAT_ICON.find(([k]) => String(v.kategorie || '').includes(k)) || [0, '📄'])[1];
+  const ini = `<span class="ini" style="background:${farbe(v.kategorie || 'Vertrag')}"${url ? ' hidden' : ''}>${kat}</span>`;   // ohne Logo: Symbol der Kategorie
   return ini + (url ? `<img${a.kachel ? ' class="kachel"' : ''} src="${esc(url)}" alt="" onerror="this.previousElementSibling.hidden=false;this.remove()">` : '');
+}
+/* Symbol einer Aufgabe: Vertrag, sonst der im Text genannte Anbieter, sonst Haken */
+function iconAufg(v, text){
+  if(v) return iconInner(v);
+  const a = anbieterInfo(text); return a && a.url ? `<img${a.kachel ? ' class="kachel"' : ''} src="${esc(a.url)}" alt="">` : ico('check');
 }
 
 /* =====================================================================
@@ -772,12 +779,16 @@ const sichtbar = v => !!v && !AUS.has(person(v));
 const laeuftHeute = v => { const s = String(v.status || '').toLowerCase(), e = parseDate(v.status) || parseDate(v.naechsterTermin);
   if(v.kosten == null) return false; if(s.includes('gekündigt')) return !!e && e >= today; return /^(aktiv|neu)/.test(s) && !/^aktiv\?/.test(s) && (!v.bd || v.bd <= today); };
 const kostenHeute = vs => vs.filter(laeuftHeute).reduce((s, v) => s + v.kosten, 0);
-function namenHtml(){
+const PFARBE = ['#7ee0a1', '#8ab8ff', '#ffb86b', '#d9a8f5', '#9aa4b5'];
+function personen(){   /* eigene vor fremden, dann nach Kosten; die Farbe bleibt beim Ausblenden gleich */
   const g = new Map(); V.forEach(v => { const p = person(v); if(!g.has(p)) g.set(p, []); g.get(p).push(v); });
-  if(g.size < 2) return '';
-  /* eingeblendete zuerst, eigene vor fremden, dann nach Kosten */
-  return [...g].map(([p, vs]) => ({p, aus: AUS.has(p), fremd: vs[0].fremd, k: kostenHeute(vs)})).sort((a, b) => a.aus - b.aus || a.fremd - b.fremd || b.k - a.k || a.p.localeCompare(b.p, 'de'))
-    .map(x => `<button class="nm" data-k="p:${esc(x.p)}" data-person="${esc(x.p)}" aria-pressed="${!x.aus}"><b>${esc(x.p === gemeinsam() ? 'Gemeinsam' : x.p.split(/\s+/)[0])}</b><small>${eur(x.k)}</small></button>`).join('');
+  return [...g].map(([p, vs]) => ({p, aus: AUS.has(p), fremd: vs[0].fremd, k: kostenHeute(vs)})).sort((a, b) => a.fremd - b.fremd || b.k - a.k || a.p.localeCompare(b.p, 'de')).map((x, i) => ({...x, c: PFARBE[i % PFARBE.length]}));
+}
+const balkenHtml = () => { const l = personen(); return l.length < 2 ? '' : l.filter(x => !x.aus && x.k > 0).map(x => `<i style="background:${x.c};flex:${x.k} 1 0"></i>`).join(''); };
+function namenHtml(){
+  const l = personen(); if(l.length < 2) return '';
+  return l.sort((a, b) => a.aus - b.aus)   /* eingeblendete zuerst */
+    .map(x => `<button class="nm" data-k="p:${esc(x.p)}" data-person="${esc(x.p)}" aria-pressed="${!x.aus}"><b><i style="background:${x.c}"></i>${esc(x.p === gemeinsam() ? 'Gemeinsam' : x.p.split(/\s+/)[0])}</b><small>${eur(x.k)}</small></button>`).join('');
 }
 /* --- Zeitstrahl: offene Aufgaben (ohne Datum = "Offen"), Erinnerungen, Vorgaenge und Vertragstermine der naechsten 90 Tage --- */
 function zeitEintraege(){
@@ -793,7 +804,7 @@ function zeitHtml(){
   return [...g].map(([k, l]) => {
     const n = k === 'offen' ? null : days(l[0].d), tag = n === null ? `Offen (${l.length})` : n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? `Überfällig, ${fmt(l[0].d).slice(0, 6)}` : fmt(l[0].d).slice(0, n > 300 ? 10 : 6);
     return `<div class="zt${n !== null && n <= 3 ? ' rot' : n === null || n <= 14 ? ' gelb' : ''}" data-k="t:${k}"><div class="zd">${tag}<i></i></div><div class="zk${l.length < 3 ? ' n' + l.length : ''}">${l.map(x =>
-      `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${x.v ? iconInner(x.v) : ico('check')}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2">${esc(x.v || x.s !== x.t ? x.s : x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang')}</span></span></button>`).join('')}</div></div>`;
+      `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${iconAufg(x.v, x.t)}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2">${esc(x.v || x.s !== x.t ? x.s : x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang')}</span></span></button>`).join('')}</div></div>`;
   }).join('');
 }
 /* Aufgabenfenster: was zu tun ist, bis wann, Schritte, Knoepfe, warum. Schluessel wie im Zeitstrahl:
@@ -868,7 +879,7 @@ function telArt(v){
 function render(){
   document.body.classList.toggle('edit', EDIT);
   $('#grid').innerHTML = LAYOUT.items.filter(x => EDIT || (typeof x === 'string' ? sichtbar(vById(x)) : !x.ids.length || x.ids.some(i => sichtbar(vById(i))))).map(appHtml).join('');
-  $('#namen').innerHTML = namenHtml(); $('#zeit').innerHTML = zeitHtml();
+  $('#balken').innerHTML = balkenHtml(); $('#namen').innerHTML = namenHtml(); $('#zeit').innerHTML = zeitHtml();
   const du = duJobs().length, termine = termineListe().filter(t => t.n <= 14).length;
   const heute = new Date(), kal = `<div class="calic"><b>${heute.toLocaleDateString('de-DE', {weekday: 'short'})}</b><span>${heute.getDate()}</span></div>`;
   $('#dock').innerHTML = [
@@ -1559,57 +1570,6 @@ const nachholen = () => { if(document.visibilityState === 'visible' && V.length 
 document.addEventListener('visibilitychange', nachholen); addEventListener('online', nachholen); setInterval(nachholen, 60e3);
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 start.last = Date.now(); start();
-</script>
-<!-- Auswahl der Startseite zum Ausprobieren (16.12.2026): nach der Entscheidung die nicht gewaehlten Ansichten entfernen -->
-<style>
-#wahl{ display:flex; align-items:center; gap:8px; padding:0 20px 10px; font-size:13px; } .edit #wahl{ display:none; } #wahl .tb{ flex:1; margin:0; } #wahl .tb button{ min-height:40px; }
-.pk em{ position:absolute; top:-6px; right:-6px; min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:#fff; color:#1c1c1e; font-size:11px; font-style:normal; font-weight:700; line-height:17px; text-align:center; }
-.vx{ width:100%; } .vx .zh{ font-size:13px; font-weight:600; display:flex; justify-content:space-between; margin:0 0 8px; } .vx .zh span{ font-weight:400; opacity:.8; }
-.vx .ze{ width:100%; min-height:50px; }
-.ax{ position:relative; height:118px; margin:0 14px; } .ax .li{ position:absolute; left:-14px; right:-14px; bottom:24px; height:2px; background:rgba(255,255,255,.35); } .ax .mo{ position:absolute; bottom:0; font-size:12px; opacity:.8; transform:translateX(-50%); white-space:nowrap; } .ax .mo::before{ content:""; position:absolute; left:50%; bottom:20px; width:2px; height:9px; background:rgba(255,255,255,.5); }
-.pk{ position:absolute; transform:translateX(-50%); padding:0; width:30px; height:30px; border-radius:9px; } .pk .ic{ --icon:30px; display:flex; color:#1c1c1e; } .pk[aria-pressed=true] .ic{ outline:2.5px solid #fff; outline-offset:2px; }
-.ag{ display:grid; grid-template-columns:54px 1fr; } .ag .dt{ font-size:13px; font-weight:600; line-height:1.2; padding-top:9px; } .ag .dt small{ display:block; font-weight:400; opacity:.75; } .ag .ls{ border-left:2px solid rgba(255,255,255,.3); padding:0 0 8px 14px; position:relative; display:grid; gap:6px; } .ag .ls::before{ content:""; position:absolute; left:-7px; top:19px; width:12px; height:12px; border-radius:50%; background:#fff; } .ag.rot .ls::before{ background:var(--red); } .ag.gelb .ls::before{ background:var(--orange); }
-.mehrz{ width:100%; min-height:44px; font-size:14px; font-weight:600; }
-.bk{ display:flex; gap:3px; height:14px; border-radius:7px; overflow:hidden; } .bk i{ display:block; min-width:4px; transition:flex-grow .4s; }
-.lg{ display:flex; flex-wrap:wrap; gap:0 14px; margin:2px 0 8px; } .lg button{ min-height:40px; padding:0; font-size:13px; display:flex; align-items:center; gap:6px; } .lg i{ width:10px; height:10px; border-radius:50%; } .lg button[aria-pressed=false]{ opacity:.45; text-decoration:line-through; }
-.tb{ display:grid; grid-template-columns:repeat(4,1fr); gap:3px; background:var(--glass); border-radius:14px; padding:3px; margin-bottom:8px; } .tb button{ min-height:44px; border-radius:11px; font-size:13px; line-height:1.2; } .tb b{ display:block; font-size:16px; } .tb button[aria-pressed=true]{ background:#fff; color:#1c1c1e; }
-</style>
-<script>
-(() => {
-  let VA = Number(LS.get('ansicht', 4)) || 4, wahl = null, tab = 0, alle = false;
-  const karte = x => `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${x.v ? iconInner(x.v) : ico('check')}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2">${esc(x.v || x.k.startsWith('j:') ? x.s : `${x.d ? fmt(x.d).slice(0, 6) + ' · ' : ''}${x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang'}`)}</span></span></button>`;
-  const wann = n => n === null ? 'Offen' : n < 0 ? 'Überfällig' : n === 0 ? 'Heute' : n === 1 ? 'Morgen' : '';
-  const ton = n => n !== null && n <= 3 ? ' rot' : n === null || n <= 14 ? ' gelb' : '';
-  const F = ['#7ee0a1', '#8ab8ff', '#ffb86b', '#d9a8f5', '#9aa4b5'];
-  const mehr = (n, max) => n > max ? `<button class="mehrz" data-alle>${alle ? 'Weniger' : `Alle ${n} zeigen`}</button>` : '';
-  const V1 = () => {   /* Achse */
-    /* je Tag ein Symbol, Zahl = mehrere Eintraege; Ueberfaelliges steht bei heute */
-    const l = zeitEintraege(), off = l.filter(x => !x.d), dat = l.filter(x => x.d), W = 322, zu = [], g = new Map();
-    dat.forEach(x => { const n = Math.max(0, days(x.d)); if(!g.has(n)) g.set(n, []); g.get(n).push(x); });
-    if(!g.has(wahl)) wahl = [...g.keys()][0];
-    const pk = [...g].map(([n, a]) => { const px = n / 90 * W, x = a.find(y => y.v) || a[0]; let e = 0; while(zu.some(z => z.e === e && Math.abs(z.px - px) < 34)) e++; zu.push({e, px}); return `<button class="pk" data-k="pk${n}" data-wahl="${n}" aria-pressed="${n === wahl}" aria-label="${fmt(addDays(today, n))}, ${a.length}" style="left:${px / W * 100}%;bottom:${32 + e * 36}px"><span class="ic">${x.v ? iconInner(x.v) : ico('check')}</span>${a.length > 1 ? `<em>${a.length}</em>` : ''}</button>`; }).join('');
-    const mo = ['<span class="mo" style="left:0">Heute</span>']; for(let m = 1; m < 4; m++){ const d = new Date(today.getFullYear(), today.getMonth() + m, 1), n = days(d); if(n > 8 && n <= 90) mo.push(`<span class="mo" style="left:${n / 90 * 100}%">${d.toLocaleDateString('de-DE', {month: 'short'})}</span>`); }
-    const x = g.get(wahl), ueb = x && wahl === 0 ? x.filter(y => days(y.d) < 0).length : 0;
-    return `<div class="vx"><div class="zh">Nächste 90 Tage<span>${dat.length} Termine</span></div><div class="ax" style="height:${36 + 36 * (1 + Math.max(0, ...zu.map(z => z.e)))}px"><div class="li"></div>${mo.join('')}${pk}</div>${x ? `<div class="zh" style="margin:12px 0 6px">${wahl === 0 ? 'Heute' : fmt(addDays(today, wahl))}<span>${wahl === 0 ? (ueb ? `davon ${ueb} überfällig` : '') : wahl === 1 ? 'morgen' : `in ${wahl} Tagen`}</span></div><div style="display:grid;gap:6px">${(alle ? x : x.slice(0, 3)).map(y => karte(days(y.d) < 0 ? {...y, s: `${fmt(y.d).slice(0, 6)} · ${y.s}`} : y)).join('')}</div>${mehr(x.length, 3)}` : ''}<div class="zh" style="margin:14px 0 6px">Offen<span>${off.length} Aufgaben</span></div><div style="display:grid;gap:6px">${(alle ? off : off.slice(0, 2)).map(karte).join('')}</div>${mehr(off.length, 2)}</div>`;
-  };
-  const V2 = () => {   /* senkrecht */
-    const l = zeitEintraege(), g = new Map(); (alle ? l : l.slice(0, 6)).forEach(x => { const k = x.d ? +x.d : 0; if(!g.has(k)) g.set(k, []); g.get(k).push(x); });
-    return `<div class="vx">${[...g].map(([k, a]) => { const n = k ? days(a[0].d) : null, w = wann(n), d = k ? fmt(a[0].d).slice(0, 6) : ''; return `<div class="ag${ton(n)}"><div class="dt">${w || d}<small>${w === 'Überfällig' ? d : w ? d : `in ${n} T.`}</small></div><div class="ls">${a.map(karte).join('')}</div></div>`; }).join('')}${mehr(l.length, 6)}</div>`;
-  };
-  const V3 = () => {   /* Kostenbalken und Zeitraeume */
-    const g = new Map(); V.forEach(v => { const p = person(v); if(!g.has(p)) g.set(p, []); g.get(p).push(v); });
-    const ps = [...g].map(([p, vs]) => ({p, f: vs[0].fremd, k: kostenHeute(vs)})).sort((a, b) => a.f - b.f || b.k - a.k).map((x, i) => ({...x, c: F[i % 5]})), an = ps.filter(x => !AUS.has(x.p));
-    const l = zeitEintraege(), n = x => x.d ? days(x.d) : null, T = [['Offen', x => n(x) === null], ['7 Tage', x => n(x) !== null && n(x) <= 7], ['30 Tage', x => n(x) !== null && n(x) > 7 && n(x) <= 30], ['Später', x => n(x) > 30]], li = l.filter(T[tab][1]);
-    return `<div class="vx"><div class="bk">${an.map(x => `<i style="background:${x.c};flex:${Math.max(x.k, 1)} 1 0"></i>`).join('')}</div><div class="lg">${ps.map(x => `<button data-person2="${esc(x.p)}" aria-pressed="${!AUS.has(x.p)}"><i style="background:${x.c}"></i>${esc(x.p === gemeinsam() ? 'Gemeinsam' : x.p.split(/\s+/)[0])} ${eur(x.k)}</button>`).join('')}</div><div class="tb">${T.map(([t, f], i) => `<button data-tab="${i}" aria-pressed="${i === tab}"><b>${l.filter(f).length}</b>${t}</button>`).join('')}</div><div style="display:grid;gap:6px">${(alle ? li : li.slice(0, 5)).map(x => karte(x.d ? {...x, s: `${fmt(x.d).slice(0, 6)} · ${x.s}`} : x)).join('') || '<div style="opacity:.8;font-size:14px;padding:10px 4px">Nichts fällig</div>'}</div>${mehr(li.length, 5)}</div>`;
-  };
-  const Z4 = zeitHtml, N4 = namenHtml, w = document.createElement('div'); w.id = 'wahl'; $('#namen').before(w);
-  zeitHtml = () => ({1: V1, 2: V2, 3: V3}[VA] || Z4)();
-  namenHtml = () => { w.innerHTML = `<span>Ansicht</span><div class="tb">${[1, 2, 3, 4].map(i => `<button data-ansicht="${i}" aria-pressed="${i === VA}" aria-label="Ansicht ${i}"><b>${i}</b></button>`).join('')}</div>`; return VA === 3 ? '' : N4(); };
-  w.onclick = e => { const b = e.target.closest('[data-ansicht]'); if(!b) return; VA = +b.dataset.ansicht; alle = false; LS.set('ansicht', VA); render(); $('#zeit').scrollLeft = 0; };
-  $('#zeit').addEventListener('click', e => { const q = s => e.target.closest(s); let b;
-    if(b = q('[data-wahl]')){ wahl = +b.dataset.wahl; render(); } else if(b = q('[data-tab]')){ tab = +b.dataset.tab; alle = false; render(); } else if(q('[data-alle]')){ alle = !alle; render(); }
-    else if(b = q('[data-person2]')){ const p = b.dataset.person2; weich(() => { if(!AUS.delete(p)) AUS.add(p); LS.set('aus', [...AUS]); render(); }); } });
-})();
 </script>
 </body>
 
