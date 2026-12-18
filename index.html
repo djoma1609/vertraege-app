@@ -273,6 +273,8 @@ body.spot-on{ overflow:hidden; }
 .sec.kl > .kb{ border-top:1px solid var(--line); } .sec.kl > .kb[hidden]{ display:none; } .sec.kl .card{ border-radius:0; } .sec.kl .recht{ padding:8px 14px; margin:0; }
 .row > .klk.kj{ min-height:44px; padding:0; align-items:flex-start; } .kj .kh{ flex:1; } .kj .kv2{ margin-top:2px; }
 @media (prefers-reduced-motion: reduce){ .klk .kv2{ transition:none; } }
+.dreh{ display:inline-block; font-style:normal; } .laedt .dreh{ animation:dreh 1s linear infinite; } @keyframes dreh{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce){ .laedt .dreh{ animation:none; opacity:.5; } }
 </style>
 </head>
 <body>
@@ -366,12 +368,12 @@ const AUTH = {
       const alt = LS.get('tok', null);            /* Umzug aus älteren Versionen: Klartext-Token entfernen */
       if(alt){ localStorage.removeItem('vapp.tok'); if(alt.refresh) await KS.saveRefresh(alt.refresh); }
       const rt = await KS.loadRefresh();
-      if(rt){ try{ return (await AUTH.tokenRequest({grant_type: 'refresh_token', refresh_token: rt})).access; }catch(e){} }
+      if(rt){ try{ return (await AUTH.tokenRequest({grant_type: 'refresh_token', refresh_token: rt})).access; }catch(e){ if(e instanceof TypeError) throw e; /* kein Netz ist keine abgelaufene Anmeldung */ } }
       return null;
     })().finally(() => { AUTH.mem.p = null; });
     return AUTH.mem.p;
   },
-  async vergessen(){ AUTH.mem.access = null; AUTH.mem.exp = 0; localStorage.removeItem('vapp.tok'); await KS.del('rt'); },
+  async vergessen(){ AUTH.mem.access = null; AUTH.mem.exp = 0; localStorage.removeItem('vapp.tok'); SNAP.roh = ''; await KS.del('rt'); await KS.del('snap'); await KS.del('logos'); },
   /* Abmelden = auf diesem Gerät alles vergessen: Anmeldung, Schlüssel, Anordnung, Gelesen-Markierungen, App-Cache
      (Red-Team 09.12.2026, Befund 9). In OneDrive bleibt alles erhalten. */
   async logout(){
@@ -380,7 +382,7 @@ const AUTH = {
     Object.keys(localStorage).filter(k => k.startsWith('vapp.')).forEach(k => localStorage.removeItem(k));
     sessionStorage.clear();
     try{ indexedDB.deleteDatabase('vapp'); }catch(e){}
-    try{ if(window.caches) for(const k of await caches.keys()) await caches.delete(k); }catch(e){}
+    try{ if(window.caches) for(const k of await caches.keys()) if(k.startsWith('vertraege-app')) await caches.delete(k); }catch(e){}
     location.replace(AUTH.redirect);
   }
 };
@@ -394,6 +396,31 @@ const KS = {
   async key(){ let k = await KS.get('key'); if(!k){ k = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']); await KS.set('key', k); } return k; },
   async saveRefresh(rt){ try{ const iv = crypto.getRandomValues(new Uint8Array(12)); const c = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await KS.key(), new TextEncoder().encode(rt)); await KS.set('rt', {iv, c}); }catch(e){} },
   async loadRefresh(){ const x = await KS.get('rt'); if(!x) return null; try{ return new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: x.iv}, await KS.key(), x.c)); }catch(e){ return null; } }
+};
+
+/* Letzter Stand auf dem Geraet (18.12.2026): damit die App sofort etwas zeigt. Verschluesselt wie das Refresh-Token
+   (AES-GCM, Schluessel nicht auslesbar); beim Abmelden oder bei ungueltiger Anmeldung wird er geloescht. */
+const SNAP = {
+  roh: '',   /* zuletzt gemerkter Stand, zum Vergleich "hat sich etwas geaendert?" */
+  async lege(k, text){ const iv = crypto.getRandomValues(new Uint8Array(12)); await KS.set(k, {iv, c: await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await KS.key(), new TextEncoder().encode(text))}); },
+  async hole(k){ const x = await KS.get(k); if(!x) return null; try{ return new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: x.iv}, await KS.key(), x.c)); }catch(e){ return null; } },
+  text(){ const {auftraege, erinnerungen, erledigt: e, kinderbetreuung, ...d} = D; return JSON.stringify({d, jobs, reminders, erledigt, kiba, lauf: LAUF, layout: LAYOUT, tag: LAYOUT_TAG}); },
+  /* Rueckgabe: true = Stand hat sich geaendert */
+  sichern(){
+    if(MODE !== 'onedrive' || !V.length || !LAYOUT) return true;
+    const t = SNAP.text(); if(t === SNAP.roh) return false;
+    SNAP.roh = t; SNAP.lege('snap', t).catch(() => {}); return true;
+  },
+  async zeigen(){
+    const t = await SNAP.hole('snap'); if(!t || V.length) return false;
+    try{
+      const s = JSON.parse(t), l = JSON.parse(await SNAP.hole('logos') || 'null');
+      if(l) for(const [p, x] of Object.entries(l.bilder)){ const [k, b] = x.u.split(','), a = Uint8Array.from(atob(b), c => c.charCodeAt(0)); LOGOBILD[p] = {url: URL.createObjectURL(new Blob([a], {type: k.slice(5).split(';')[0]})), kachel: x.kachel, u: x.u}; }
+      LOGOZEIT = l ? l.ts : 0;
+      D = {...s.d, auftraege: [], erinnerungen: [], erledigt: [], kinderbetreuung: []}; jobs = s.jobs; reminders = s.reminders; erledigt = s.erledigt; kiba = s.kiba; LAUF = s.lauf;
+      ungespeichertes(0); aufbereiten(); await ladeLayout({l: s.layout, tag: s.tag}); SNAP.roh = t; render(); return true;
+    }catch(e){ V = []; return false; }
+  }
 };
 
 /* --- Microsoft Graph: Ordner finden (eigener oder geteilter), Dateien lesen/schreiben --- */
@@ -447,9 +474,9 @@ const SRC = {
   },
   async json(p){ const t = await SRC.text(p); if(!t) return null; try{ return JSON.parse(t.replace(/^﻿/, '')); }catch(e){ return null; } },
   logoCache: {},
-  async logo(p){
+  async logo(p, neu){
     if(MODE === 'vorschau') return '../' + p;
-    if(SRC.logoCache[p]) return SRC.logoCache[p];
+    if(SRC.logoCache[p] && !neu) return SRC.logoCache[p];
     try{ const b = await (await graph(itemUrl(p) + '/content')).blob(); return SRC.logoCache[p] = URL.createObjectURL(b); }catch(e){ return ''; }
   },
   /* Dokument öffnen: am PC als Datei, sonst in der OneDrive-Ansicht */
@@ -488,7 +515,7 @@ function mergeById(local, file){
   return [...m.values()].sort((a,b) => (typeof a.id === 'number' && typeof b.id === 'number') ? a.id - b.id : String(a.id).localeCompare(String(b.id)));
 }
 function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => { s.remove(); res(); }; s.onerror = () => { s.remove(); rej(new Error('nicht gefunden: ' + src)); }; document.head.append(s); }); }
-async function ladeDaten(){
+async function ladeDaten(neu){
   if(MODE === 'vorschau'){
     await loadScript((BEISPIEL ? '../cockpit/test/beispieldaten.js' : '../cockpit/daten.js') + '?t=' + Date.now());
     D = window.COCKPIT;
@@ -496,31 +523,59 @@ async function ladeDaten(){
     kiba = mergeById(LS.get('kibaLokal', []), D.kinderbetreuung || []);
   } else {
     BASIS = await findeBasis();
-    const t = await SRC.text('cockpit/daten.js');
+    const seit = Date.now(), hole = n => SRC.json('cockpit/' + n + '.json');
+    /* alles gleichzeitig holen; uebernommen wird erst, wenn alles da ist */
+    const [t, a, e, r, v, k, lauf, lay] = await Promise.all([SRC.text('cockpit/daten.js'), ...['auftraege', 'erinnerungen', 'erledigt', 'vertraege', 'kinderbetreuung'].map(hole), hole('lauf').catch(() => null), layoutHolen()]);
     if(!t) throw new Error('cockpit/daten.js fehlt im OneDrive-Ordner');
-    D = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
-    const [a, e, r, v, k] = await Promise.all(['auftraege', 'erinnerungen', 'erledigt', 'vertraege', 'kinderbetreuung'].map(n => SRC.json('cockpit/' + n + '.json')));
+    const neuD = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+    while(drag) await new Promise(f => setTimeout(f, 200));   /* nicht mitten im Verschieben austauschen */
+    D = neuD; LAYNEU = lay;
     kiba = mergeById(Array.isArray(k) ? k : [], D.kinderbetreuung || []);
     jobs = mergeById(a || [], D.auftraege); reminders = mergeById(e || [], D.erinnerungen); erledigt = mergeById(r || [], D.erledigt);
-    LAUF = await SRC.json('cockpit/lauf.json').catch(() => null);
+    LAUF = lauf;
     if(Array.isArray(v)) D.vertraege = v;   /* vertraege.json ist aktueller als daten.js */
-    for(const n of Object.keys(WARTE)) if(DATEI[n]) DATEI[n][1](mergeById(Object.values(WARTE[n]), DATEI[n][0]()));   /* noch nicht gespeicherte Aenderungen behalten */
+    ungespeichertes(seit);
   }
+  aufbereiten();
+  logosLaden(neu);   /* im Hintergrund, der Start wartet nicht auf die Logos */
+}
+/* Aenderungen behalten, die noch nicht oder erst waehrend des Ladens gespeichert wurden */
+function ungespeichertes(seit){
+  for(const n of Object.keys(DATEI)){
+    const l = [...Object.values(GESPEICHERT[n] || {}).filter(g => g.t >= seit).map(g => g.x), ...Object.values(WARTE[n] || {})];
+    if(l.length) DATEI[n][1](mergeById(l, DATEI[n][0]()));
+  }
+}
+function aufbereiten(){
   eigeneBestimmen();
   V = (D.vertraege || []).filter(v => v && !v.geloescht).map(v => ({...v, id: String(v.id), kategorie: v.kategorie || 'Sonstiges', anbieter: v.anbieter || '',
     fremd: !EIGENE.includes(String(v.inhaber || '').trim()), ende: /^(beendet|gekündigt)/i.test(String(v.status || '')), fd: fristOf(v), bd: parseDate(v.beginn),
     kosten: v.kosten === '' || v.kosten == null || isNaN(Number(v.kosten)) ? null : Number(v.kosten)}));
-  /* Erst Originale (bzw. schon fertige Kacheln) zeigen, Kacheln im Hintergrund nachziehen - der Start wartet nicht darauf */
-  const neueLogos = {}, offenK = [];
-  await Promise.all((D.logos || []).map(async l => {
-    if(!l.datei) return;
-    const url = await SRC.logo(l.datei), k = KACHEL[l.datei], x = neueLogos[l.muster.toLowerCase()] = {...l, url: k || url, kachel: !!k};
-    if(url && !k) offenK.push(async () => { const n = await logoKachel(url); if(n){ KACHEL[l.datei] = n; x.url = n; x.kachel = true; document.querySelectorAll('.ic img').forEach(i => { if(i.getAttribute('src') === url){ i.src = n; i.className = 'kachel'; } }); } });
-
-  }));
-  LOGOS = neueLogos;
-  if(offenK.length) Promise.all(offenK.map(f => f())).then(() => { if(LAYOUT && !drag) render(); });
+  logosSetzen();
   gesehenStart();
+}
+/* Logos: auf dem Geraet gemerkt (hoechstens einen Tag alt), fehlende kommen im Hintergrund nach */
+const LOGOBILD = {}; let LOGOZEIT = 0;
+function logosSetzen(){
+  LOGOS = {}; (D.logos || []).forEach(l => { if(!l.datei) return;
+    if(MODE === 'vorschau' && !LOGOBILD[l.datei]) LOGOBILD[l.datei] = {url: '../' + l.datei, kachel: false};
+    LOGOS[l.muster.toLowerCase()] = {...l, url: '', kachel: false, ...(LOGOBILD[l.datei] || {})}; });
+}
+async function logosLaden(neu){
+  const alle = [...new Set((D.logos || []).map(l => l.datei).filter(Boolean))], alt = neu || Date.now() - LOGOZEIT > 864e5;
+  const l = alle.filter(p => alt || !LOGOBILD[p] || (MODE === 'vorschau' && !LOGOBILD[p].kachel)); if(!l.length) return;
+  let anders = false, fehlt = false;
+  await Promise.all(l.map(async p => {
+    const url = await SRC.logo(p, alt); if(!url){ fehlt = true; return; }
+    const n = await logoKachel(url), b = LOGOBILD[p] || {}, x = {url: n || url, kachel: !!n, u: ''};
+    if(MODE === 'onedrive'){ try{ x.u = await new Promise(async (ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(await (await fetch(x.url)).blob()); }); }catch(e){} }
+    if(x.u && x.u === b.u) return;   /* unveraendert: Bild stehen lassen */
+    LOGOBILD[p] = x; anders = true;
+  }));
+  if(anders){ logosSetzen(); if(LAYOUT && !drag) render(); }
+  if(MODE !== 'onedrive') return;
+  if(alt && !fehlt) LOGOZEIT = Date.now();
+  SNAP.lege('logos', JSON.stringify({ts: LOGOZEIT, bilder: Object.fromEntries(alle.filter(p => LOGOBILD[p] && LOGOBILD[p].u).map(p => [p, {u: LOGOBILD[p].u, kachel: LOGOBILD[p].kachel}]))})).catch(() => {});
 }
 function fristOf(v){
   const bis = s => { const m = String(s || '').match(/bis\s+(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2]-1, +m[1]) : null; };
@@ -582,6 +637,7 @@ function zeitleiste90(){
    (kein Netz, App geschlossen), bleibt gemerkt und wird beim naechsten Start, bei Rueckkehr in die App oder mit neuem Netz nachgeholt. */
 const DATEI = {auftraege: [() => jobs, x => jobs = x], erinnerungen: [() => reminders, x => reminders = x], erledigt: [() => erledigt, x => erledigt = x], kinderbetreuung: [() => kiba, x => kiba = x]};
 let WARTE = LS.get('warte', {}) || {}, SICHERT = null;
+const GESPEICHERT = {};   /* Datei -> id -> {x, t}: gerade gespeichert; ein gleichzeitig laufendes Laden kennt das evtl. noch nicht */
 const wartend = () => Object.values(WARTE).reduce((n, o) => n + Object.keys(o).length, 0);
 function sichern(name, x){ (WARTE[name] = WARTE[name] || {})[x.id] = x; LS.set('warte', WARTE); return speichern(); }
 function speichern(){
@@ -592,7 +648,7 @@ function speichern(){
       if(fehler.length){ toast(fehler.includes('login') ? 'Noch nicht gespeichert: bitte neu anmelden.' : navigator.onLine && !fehler.some(x => /load failed|failed to fetch|network/i.test(x)) ? 'Noch nicht gespeichert, wird nachgeholt: ' + fehler.join(' · ') : 'Kein Netz. Die Änderung wird gespeichert, sobald du wieder online bist.'); return false; }
     }
     return true;
-  })().finally(() => { SICHERT = null; });
+  })().finally(() => { SICHERT = null; SNAP.sichern(); });
   return SICHERT;
 }
 /* Rueckgabe: '' = gespeichert, sonst Fehlertext */
@@ -608,7 +664,7 @@ async function schreibe(name){
       const weg = Object.entries(WARTE[name] || {}).map(([k, x]) => [k, JSON.stringify(x)]);
       set(mergeById(Object.values(WARTE[name] || {}), mergeById(get(), f)));
       if(JSON.stringify(get()) !== JSON.stringify(f) && get().length) await SRC.write(p, JSON.stringify(get(), null, 2) + '\n', etag);
-      for(const [k, s] of weg) if(WARTE[name] && JSON.stringify(WARTE[name][k]) === s) delete WARTE[name][k];   /* inzwischen erneut geaendert: bleibt gemerkt */
+      for(const [k, s] of weg) if(WARTE[name] && JSON.stringify(WARTE[name][k]) === s){ (GESPEICHERT[name] = GESPEICHERT[name] || {})[k] = {x: WARTE[name][k], t: Date.now()}; delete WARTE[name][k]; }   /* inzwischen erneut geaendert: bleibt gemerkt */
       if(WARTE[name] && !Object.keys(WARTE[name]).length) delete WARTE[name];
       LS.set('warte', WARTE); return '';
     }catch(e){
@@ -635,9 +691,13 @@ function gesehenStart(){
 }
 const ungelesen = v => meldungen(v).filter(k => !gesehen.has(k));
 function alsGesehen(v){ meldungen(v).forEach(k => gesehen.add(k)); LS.set('gesehen', [...gesehen]); }
+/* Anfrage aus einer Aufgabe (zuAufgabe = "j:<id>" oder "r:<id>"): gehoert zu dieser Aufgabe, solange sie offen ist */
+function aufgabeOffen(k){ const id = String(k || '').slice(2), r = k && k[0] === 'r' && reminders.find(x => String(x.id) === id), j = k && k[0] === 'j' && jobs.find(x => String(x.id) === id); return !!((r && !r.done) || (j && !j.zuAufgabe && duAufgabe(j))); }
+const anfragenZu = k => jobs.filter(j => j.zuAufgabe === k).sort((a, b) => b.id - a.id);
+const frageZu = x => x && x.mailFrage && x.mailFrage.am ? x.mailFrage : null;   /* gesendete Mail gefunden, Erledigung unklar (mails_gesendet.ps1) */
 function duAufgabe(j){
   if(!j.done) return j.rueckfrage && !j.antwort ? 'Rückfrage beantworten' : '';
-  if(j.nutzerErledigt) return '';
+  if(j.nutzerErledigt || (j.zuAufgabe && aufgabeOffen(j.zuAufgabe))) return '';
   if(typeof j.todo === 'string') return j.todo;
   const a = Array.isArray(j.aktionen) ? j.aktionen : [];
   /* Titel der Aktion statt eines allgemeinen Textes, sonst sehen mehrere Aufgaben eines Vertrags gleich aus */
@@ -674,7 +734,6 @@ const ICO = {
 };
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
 const KAT_ICON = [['Miet','🏠'],['Vermiet','🏢'],['Wohnen','🏠'],['Finanz','💶'],['Arbeit','💼'],['Familie','👪'],['Versicher','🛡️'],['Energie','⚡'],['Telekom','📱'],['Fahrzeug','🚗']];
-const KACHEL = {};
 /* Logos einheitlich als quadratische Kachel: farbige Logos randlos, freigestellte oder weisse auf ihren Inhalt
    zugeschnitten und gleich gross auf Weiss. Klappt das nicht, bleibt das Originalbild. */
 async function logoKachel(url){
@@ -753,20 +812,28 @@ function layoutAbgleichen(){
   });
 }
 let LAYOUT_TAG = null;   /* eTag der Anordnung beim Laden (Befund 8: kein blindes Überschreiben) */
-async function ladeLayout(){
+let LAYNEU = null, LAYNR = 0;   /* mitgeladene Anordnung; LAYNR zaehlt eigene Aenderungen */
+async function layoutHolen(){
+  const nr = LAYNR, x = await SRC.mitTag('cockpit/app_layout.json'); let l = null;
+  try{ l = x.text ? JSON.parse(x.text.replace(/^﻿/, '')) : null; }catch(e){}
+  return {l, tag: x.etag, nr};
+}
+async function ladeLayout(vor){
   let l = null;
   if(MODE === 'onedrive'){
-    const x = await SRC.mitTag('cockpit/app_layout.json'); LAYOUT_TAG = x.etag;
-    try{ l = x.text ? JSON.parse(x.text.replace(/^﻿/, '')) : null; }catch(e){ l = null; }
+    const x = vor || await layoutHolen();
+    /* waehrend des Ladens selbst umsortiert: eigene Anordnung behalten */
+    if(LAYOUT && vor && (EDIT || vor.nr !== LAYNR)){ layoutAbgleichen(); return; }
+    LAYOUT_TAG = x.tag; l = x.l;
   }
   if(!l) l = LS.get('layout', null);
   LAYOUT = l && Array.isArray(l.items) ? l : standardLayout();
   layoutAbgleichen();
 }
 async function speichereLayout(){
-  LS.set('layout', LAYOUT);
+  LS.set('layout', LAYOUT); LAYNR++;
   if(MODE !== 'onedrive') return;
-  try{ LAYOUT_TAG = await SRC.write('cockpit/app_layout.json', JSON.stringify(LAYOUT, null, 2) + '\n', LAYOUT_TAG); }
+  try{ LAYOUT_TAG = await SRC.write('cockpit/app_layout.json', JSON.stringify(LAYOUT, null, 2) + '\n', LAYOUT_TAG); SNAP.sichern(); }
   catch(e){
     if(e.status === 412){ toast('Die Anordnung wurde inzwischen auf einem anderen Gerät geändert – neu geladen. Bitte die letzte Änderung wiederholen.'); await ladeLayout().catch(() => {}); render(); return; }
     toast('Anordnung nicht gespeichert: ' + e.message);
@@ -801,8 +868,8 @@ function namenHtml(){
 /* --- Zeitstrahl: offene Aufgaben (ohne Datum = "Offen"), Erinnerungen, Vorgaenge und Vertragstermine der naechsten 90 Tage --- */
 function zeitEintraege(){
   const l = [];
-  duJobs().sort((a, b) => (b.ts || b.id) - (a.ts || a.id)).forEach(j => { const d = parseDate(duAufgabe(j)); l.push({k: 'j:' + j.id, d: d && d >= today ? d : null, v: jobVertrag(j), t: j.titel, s: duAufgabe(j)}); });
-  termineListe().filter(t => !t.frist && t.n <= 90).forEach(t => l.push(t.rem ? {k: 'r:' + t.rem.id, d: t.d, v: t.v, t: t.text, s: t.text} : {k: 'o:' + t.text, d: t.d, v: vorgangVertrag((D.offen || []).find(o => o.titel === t.text) || {}), t: t.text, s: t.text}));
+  duJobs().sort((a, b) => (b.ts || b.id) - (a.ts || a.id)).forEach(j => { const d = parseDate(duAufgabe(j)); l.push({k: 'j:' + j.id, d: d && d >= today ? d : null, v: jobVertrag(j), t: j.titel, s: (frageZu(j) ? 'Mail gefunden – erledigt? ' : '') + duAufgabe(j)}); });
+  termineListe().filter(t => !t.frist && t.n <= 90).forEach(t => l.push(t.rem ? {k: 'r:' + t.rem.id, d: t.d, v: t.v, t: t.text, s: (frageZu(t.rem) ? 'Mail gefunden – erledigt? ' : '') + t.text} : {k: 'o:' + t.text, d: t.d, v: vorgangVertrag((D.offen || []).find(o => o.titel === t.text) || {}), t: t.text, s: t.text}));
   zeitleiste90().forEach(e => l.push({k: evKeyZ(e), d: e.d, v: e.v, t: '', s: evName(e)}));
   l.forEach(x => { const n = x.v ? kurzName(x.v) + ': ' : ''; if(n && x.s.startsWith(n)) x.s = x.s.slice(n.length); });   /* Name steht schon in der ersten Zeile */
   return l.filter(x => !x.v || sichtbar(x.v)).sort((a, b) => (a.d ? +a.d : 0) - (b.d ? +b.d : 0));
@@ -841,13 +908,17 @@ function openAufgabe(k){
     if(n !== 'Termin') warum = [v.naechsterTermin ? 'Eingetragen: ' + v.naechsterTermin : '', kb && kb.text].filter(Boolean).join(' · ');
   }
   ansicht('aufgabe', k);
+  const mf = (art === 'j' || art === 'r') && fertig && !(art === 'r' && x.done) ? frageZu(x) : null, anf = anfragenZu(k);
+  if(mf) extra = `<div class="row"><b>Mail vom ${esc(mf.am)} gefunden:</b> „${esc(mf.betreff)}“<div class="m">${mf.genau ? 'Die vorbereitete Mail ist raus. Ist die Aufgabe damit erledigt?' : 'Sie ging an diese Adresse, hat aber einen anderen Betreff. Ist die Aufgabe damit erledigt?'}</div><div class="akt"><button data-mailja="${esc(k)}">Ja, erledigt</button><button class="sec2" data-mailnein="${esc(k)}">Nein, noch offen</button></div></div>` + extra;
   const kLink = art === 'v' && /^https:\/\/[^\s"'<>]+$/i.test(String(v.kuendigungsLink || '').trim()) ? String(v.kuendigungsLink).trim() : '', zu = art === 'r' && x.auftrag ? jobs.find(j => String(j.id) === String(x.auftrag)) : null;
   const akt = (art === 'j' || art === 'r' ? aktionenHtml(x) : '') + (kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : '') + (art === 'r' && v && v.id === KIBA_ID ? '<div class="akt"><button data-kiba>Quartal abrechnen öffnen</button></div>' : '') + (zu ? `<div class="akt"><button class="sec2" data-aufg="j:${esc(zu.id)}">Dazu vorbereitet: ${esc(duAufgabe(zu) || zu.titel)}</button></div>` : '');
   openSheet(`<div><h2>Aufgabe</h2><div class="k">${v ? esc(kurzName(v)) : 'ohne Vertrag'}</div></div>`,
     `<div class="sec"><h3>Das ist zu tun</h3><div class="card"><div class="row auf">${d ? terminTag(d) : ''}<b class="at">${esc(titel)}</b>${schritte.length ? `<ol>${schritte.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}</div>${extra}${akt ? `<div class="row">${akt}</div>` : ''}${fertig ? `<div class="row"><div class="akt">${fertig}</div></div>` : ''}</div></div>` +
+    (anf.length ? `<div class="sec"><h3>Deine Anfragen dazu</h3><div class="card">${anf.map(j => `<div class="row"><b>${esc(String(j.text || j.titel).split('\n')[0])}</b><div>${j.done ? `<span class="tag t-ok">erledigt ${esc(j.erledigtAm || '')}</span>` : j.rueckfrage && !j.antwort ? '<span class="tag t-du">Rückfrage</span>' : `<span class="tag t-cl">${esc(laufText(j))}</span>`}</div>${j.ergebnis ? `<div style="margin-top:4px">${esc(j.ergebnis)}</div>` : ''}${!j.done && j.rueckfrage ? `<div style="margin-top:6px"><b>Rückfrage:</b> ${esc(j.rueckfrage)}</div>${j.antwort ? `<div class="m">Deine Antwort: ${esc(j.antwort)}</div>` : `<textarea data-antw="${esc(j.id)}" placeholder="Antwort an Claude"></textarea><button class="btn" data-antwbtn="${esc(j.id)}">Antwort senden</button>`}` : ''}${aktionenHtml(j)}</div>`).join('')}</div></div>` : '') +
     (warum ? `<div class="sec"><h3>Warum</h3><div class="card"><div class="row">${esc(warum)}</div></div></div>` : '') +
     (hinter ? `<div class="sec"><h3>Hintergrund</h3><div class="card"><div class="row">${esc(hinter)}</div></div></div>` : '') +
     (v ? `<div class="sec"><div class="card"><div class="row r90" data-v="${esc(v.id)}"><div class="ic">${iconInner(v)}</div><div class="t"><b>${esc(kurzName(v))}</b><span class="m">Zum Vertrag mit allen Unterlagen</span></div><span class="m">›</span></div></div></div>` : ''));
+  if(anf.length){ anf.forEach(j => { if(j.done) gesehen.add(jobKey(j)); }); LS.set('gesehen', [...gesehen]); }
   SHEETV = OFFENV = v ? v.id : null;
   return true;
 }
@@ -896,7 +967,7 @@ function render(){
   if(!render.intro && LAYOUT.items.length){ render.intro = true; const g = $('#grid'); [...g.children].forEach((el, i) => el.style.animationDelay = Math.min(i, 24) * 22 + 'ms'); g.classList.add('intro'); setTimeout(() => g.classList.remove('intro'), 1400); }
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
   const da = V.filter(sichtbar), eig = da.filter(v => !v.fremd), basis = eig.length ? eig : da;
-  $('#hSub').innerHTML = `<span class="chip">${basis.filter(v => !v.ende).length} aktiv</span><span class="chip">${eur(kostenHeute(basis))} / Monat</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<button class="stand" id="bReload" title="Neu laden" aria-label="${standText(D.stand)}, neu laden">${standText(D.stand)} ↻</button>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
+  $('#hSub').innerHTML = `<span class="chip">${basis.filter(v => !v.ende).length} aktiv</span><span class="chip">${eur(kostenHeute(basis))} / Monat</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<button class="stand" id="bReload" title="Neu laden" aria-label="${standText(D.stand)}, neu laden">${standText(D.stand)} <i class="dreh">↻</i></button>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
   if(OPENF) renderFolder();
 }
 function renderFolder(){
@@ -992,7 +1063,7 @@ function aktionenHtml(j){
       const q = []; if(x.cc) q.push('cc=' + encodeURIComponent(x.cc)); if(x.betreff) q.push('subject=' + encodeURIComponent(x.betreff)); if(x.text) q.push('body=' + encodeURIComponent(x.text));
       const hosts = [x.an, x.cc].join(',').split(/[,;\s]+/).filter(s => s.includes('@')).map(s => s.split('@').pop().toLowerCase());
       const fremd = hosts.filter(h => !bekannterHost(h));
-      return `<a href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}"${fremd.length ? ` data-fremd="${esc(fremd.join(', '))}"` : ''}>${ico('mail')} ${esc(x.titel || 'Mail')}${fremd.length ? fremdMarke(fremd.join(', ')) : ''}</a>`;
+      return `<a${x.gesendetAm ? ' class="sec2"' : ''} href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}"${fremd.length ? ` data-fremd="${esc(fremd.join(', '))}"` : ''}>${ico('mail')} ${x.gesendetAm ? `✓ Gesendet ${esc(String(x.gesendetAm).slice(0, 10))}: ` : ''}${esc(x.titel || 'Mail')}${fremd.length ? fremdMarke(fremd.join(', ')) : ''}</a>`;
     }
     if(x.typ === 'datei' && x.pfad) return `<button class="sec2" data-open="${esc(x.pfad)}">${ico('doc')} ${esc(x.titel || 'Datei')}</button>`;
     if(x.typ === 'tel' && x.nr) return `<a href="tel:${esc(String(x.nr).replace(/[^\d+]/g, ''))}">${ico('phone')} ${esc(x.titel || x.nr)}</a>`;
@@ -1006,13 +1077,15 @@ function aktionenHtml(j){
   return (btn ? `<div class="akt">${btn}</div>` : '') + hin;
 }
 /* k = Schluessel fuers Aufgabenfenster, haken = Attribut des Kreises (data-rem/data-du), leer = Pfeil */
-function aufgZeile({k, v, text, such, d, haken, neu}){
+function aufgZeile({k, v, text, such, d, haken, neu, frage, weg}){
   const a = v ? anbieterInfo(v.anbieter) : anbieterInfo(such || text), name = v ? kurzName(v) : a ? a.muster : 'Ohne Vertrag', n = d ? days(d) : null;
   let s = String(text); for(const p of [name, a && a.muster]) if(p && s.toLowerCase().startsWith(p.toLowerCase() + ': ')){ s = s.slice(p.length + 2); break; }
   const wann = n === null ? '' : `<span class="dt${n <= 3 ? ' rot' : n <= 14 ? ' gelb' : ''}">${fmt(d).slice(0, 6)} · ${n < 0 ? 'überfällig' : n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`}</span>`;
-  return `<div class="row az" data-aufg="${esc(k)}"><span class="ic">${iconAufg(v, such || text)}</span><button class="vt" data-aufg="${esc(k)}"><b>${neu ? '<span class="neu">neu</span>' : ''}${esc(name)}</b><span class="rt">${esc(s)}</span>${wann}</button>${haken ? `<button class="hk" ${haken} aria-pressed="false" aria-label="Erledigt: ${esc(s)}"></button>` : '<span class="pf" aria-hidden="true">›</span>'}</div>`;
+  return `<div class="row az${weg ? ' weg' : ''}" data-aufg="${esc(k)}"><span class="ic">${iconAufg(v, such || text)}</span><button class="vt" data-aufg="${esc(k)}"><b>${neu ? '<span class="neu">neu</span>' : ''}${esc(name)}</b><span class="rt">${esc(s)}</span>${wann}${frage ? '<span class="dt gelb">Mail gefunden – erledigt?</span>' : ''}${weg ? `<span class="m">${esc(weg)}</span>` : ''}</button>${haken ? `<button class="hk" ${haken} aria-pressed="${!!weg}" aria-label="Erledigt: ${esc(s)}"></button>` : '<span class="pf" aria-hidden="true">›</span>'}</div>`;
 }
-const jobZeile = j => { const t = duAufgabe(j), d = parseDate(t); return aufgZeile({k: 'j:' + j.id, v: jobVertrag(j), text: t, such: j.titel + ' ' + t, d: d && d >= today ? d : null, haken: j.done ? `data-du="${esc(j.id)}"` : '', neu: j.done && !gesehen.has(jobKey(j))}); };
+const autoErledigt = () => [...jobs.filter(j => j.erledigtDurch && j.nutzerErledigt).map(j => ({j, ts: j.ts, z: () => aufgZeile({k: 'j:' + j.id, v: jobVertrag(j), text: j.todo || j.titel, haken: `data-du="${esc(j.id)}"`, weg: j.erledigtDurch})})),
+  ...reminders.filter(r => r.erledigtDurch && r.done).map(r => ({ts: r.ts, z: () => aufgZeile({k: 'r:' + r.id, v: vById(String(r.ref)), text: r.text, haken: `data-rem="${esc(r.id)}"`, weg: r.erledigtDurch})}))].filter(x => Date.now() - (x.ts || 0) < 14 * 864e5).sort((a, b) => b.ts - a.ts);
+const jobZeile = j => { const t = duAufgabe(j), d = parseDate(t); return aufgZeile({k: 'j:' + j.id, v: jobVertrag(j), text: t, such: j.titel + ' ' + t, d: d && d >= today ? d : null, haken: j.done ? `data-du="${esc(j.id)}"` : '', frage: frageZu(j), neu: j.done && !gesehen.has(jobKey(j))}); };
 /* Stand der Bearbeitung (16.12.2026): Der Waechter am PC startet Claude nach jedem Versand und schreibt cockpit/lauf.json.
    Solange ein frischer Auftrag offen ist, sieht die App alle 20 s nach und holt das Ergebnis von selbst. */
 let LAUF = null, FRAGT = false;
@@ -1026,7 +1099,7 @@ function laufText(j){
   return Date.now() - (j.ts || 0) < 5 * 60e3 ? 'Gesendet, Claude startet gleich' : 'Wartet auf den PC';
 }
 async function nachsehen(){
-  if(FRAGT || MODE !== 'onedrive' || document.visibilityState !== 'visible' || !jobs.some(frisch) || wartend()) return;
+  if(FRAGT || STARTET || MODE !== 'onedrive' || document.visibilityState !== 'visible' || !jobs.some(frisch) || wartend()) return;
   FRAGT = true;
   try{
     const vorher = new Map(jobs.filter(beiClaude).map(j => [String(j.id), j])), stand = JSON.stringify(LAUF);
@@ -1035,8 +1108,8 @@ async function nachsehen(){
     jobs = mergeById(jobs, a); LAUF = l;
     const fertig = jobs.filter(j => vorher.has(String(j.id)) && !beiClaude(j));
     if(fertig.length){ start.last = Date.now(); await start(); toast(fertig[0].done ? 'Claude ist fertig: ' + fertig[0].titel : 'Claude hat eine Rückfrage: ' + fertig[0].titel); }
-    if((fertig.length || JSON.stringify(LAUF) !== stand) && VIEW && VIEW.k === 'claude' && ![...document.querySelectorAll('#sBody textarea')].some(x => x.value.trim() || x === document.activeElement)){
-      const y = $('#sBody').scrollTop; openDock('claude'); $('#sBody').scrollTop = y; }
+    if((fertig.length || JSON.stringify(LAUF) !== stand) && VIEW && (VIEW.k === 'claude' || VIEW.k === 'aufgabe') && ![...document.querySelectorAll('#sBody textarea')].some(x => x.value.trim() || x === document.activeElement)){
+      const y = $('#sBody').scrollTop; if(VIEW.k === 'aufgabe') openAufgabe(VIEW.id); else openDock('claude'); $('#sBody').scrollTop = y; }
   }catch(e){ /* kein Netz: beim naechsten Mal */ }finally{ FRAGT = false; }
 }
 setInterval(nachsehen, 20e3);
@@ -1317,8 +1390,8 @@ function openDock(k){
   if(k === 'scan'){ merken(); openScan(); return; }
   ansicht(k);
   if(k === 'du'){
-    const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
-    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(jobZeile).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`);
+    const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id)), auto = autoErledigt();
+    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(jobZeile).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>') + (auto.length ? `<div class="sec"><h3>Durch deine Mail erledigt</h3><div class="card">${auto.map(x => x.z()).join('')}</div></div>` : '') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`);
     klappKategorien('du');
   } else if(k === 'termine'){
     /* Vertragsfristen stehen schon in „Nächste 90 Tage“ – unten nur Erinnerungen und Vorgänge */
@@ -1333,7 +1406,7 @@ function openDock(k){
       <div class="sum">${alle.length ? `Zusammen <b>${eur(summe(eigene))}</b> pro Monat${fremde.length ? ` <span class="m">· + ${eur(summe(fremde))} fremd</span>` : ''}` : 'Nichts fällig ✓'}</div>
       ${ev.length ? `<div class="card" style="margin-top:8px">${ev.map(e => { const n = days(e.d), c = n <= 14 ? 't-bad' : n <= 30 ? 't-warn' : '';
         return `<div class="row r90" data-aufg="${esc(evKeyZ(e))}"><div class="ic">${iconInner(e.v)}</div><div class="t"><b>${esc(kurzName(e.v))}</b><span class="m">${evName(e)}${e.mon ? ' · monatlich kündbar' : ''}${e.v.fremd ? ' · fremd' : ''}</span></div><div style="text-align:right"><span class="tag ${c}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : fmt(e.d).slice(0, 6)}</span>${e.v.kosten != null ? `<div class="p">${eur(e.v.kosten)}</div>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
-    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => aufgZeile(t.rem ? {k: 'r:' + t.rem.id, v: t.v, text: t.text, d: t.d, haken: `data-rem="${esc(t.rem.id)}"`} : {k: 'o:' + t.text, v: vorgangVertrag((D.offen || []).find(o => o.titel === t.text) || {}), text: t.text, d: t.d})).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
+    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => aufgZeile(t.rem ? {k: 'r:' + t.rem.id, v: t.v, text: t.text, d: t.d, frage: frageZu(t.rem), haken: `data-rem="${esc(t.rem.id)}"`} : {k: 'o:' + t.text, v: vorgangVertrag((D.offen || []).find(o => o.titel === t.text) || {}), text: t.text, d: t.d})).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
     klappKategorien('termine', ['Nächste 90 Tage', 'Erinnerungen']);
   } else if(k === 'claude'){
     const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
@@ -1400,7 +1473,7 @@ function sucheHtml(text, ctx){
 /* --- Claude & Suche: ein Feld fuer beides. Tippen sucht sofort, der Pfeil schickt den Text als Auftrag an Claude.
    Im offenen Vertrag: Anfrage und Suche gelten fuer diesen Vertrag, ohne Auswahl. Nicht gesendeter Text bleibt stehen. --- */
 let SHEETV = null;
-let SPCTX = null;
+let SPCTX = null, SPAUF = '';   /* SPAUF: Aufgabe, aus der gefragt wird */
 function spotRes(){
   const t = $('#spText').value, q = t.trim(); $('#spSend').classList.toggle('leer', !q);
   if(!q){ $('#spRes').innerHTML = ''; return; }
@@ -1409,8 +1482,9 @@ function spotRes(){
 }
 function openSpot(){
   const ctx = SPCTX = ($('#sheet').classList.contains('on') && vById(SHEETV)) ? SHEETV : null;
-  $('#spV').hidden = !!ctx; $('#spVn').textContent = ctx ? kurzName(vById(ctx)) : '';
-  $('#spText').placeholder = ctx ? 'In diesem Vertrag suchen oder Claude fragen …' : 'Suchen oder Claude fragen …';
+  SPAUF = $('#sheet').classList.contains('on') && VIEW && VIEW.k === 'aufgabe' && aufgabeOffen(VIEW.id) ? VIEW.id : '';
+  $('#spV').hidden = !!ctx || !!SPAUF; $('#spVn').textContent = SPAUF ? 'Zu dieser Aufgabe' + (ctx ? ' · ' + kurzName(vById(ctx)) : '') : ctx ? kurzName(vById(ctx)) : '';
+  $('#spText').placeholder = SPAUF ? 'Zu dieser Aufgabe fragen oder etwas ändern lassen …' : ctx ? 'In diesem Vertrag suchen oder Claude fragen …' : 'Suchen oder Claude fragen …';
   baueIndex();
   const vs = V.slice().sort((a,b) => kurzName(a).localeCompare(kurzName(b), 'de'));
   $('#spV').innerHTML = '<option value="">Kein Vertrag</option>' + vs.map(v => `<option value="${esc(v.id)}"${v.id === ctx ? ' selected' : ''}>${esc(kurzName(v))}${v.art ? ' – ' + esc(String(v.art).slice(0, 40)) : ''}</option>`).join('');
@@ -1430,8 +1504,10 @@ $('#spSend').onclick = () => {
   const q = $('#spText').value.trim(), v = vById($('#spV').value);
   if(!q){ $('#spText').focus(); return; }
   const j = {id: Date.now(), am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App'}; jobs.push(j);
-  Object.assign(j, {titel: q.replace(/\s+/g, ' ').slice(0, 60), text: q + (v ? `\n\nGehört zum Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}` : ''), vertragId: v ? v.id : undefined, ts: Date.now()});
-  sichern('auftraege', j); $('#spText').value = ''; closeSpot(); render();
+  Object.assign(j, {titel: q.replace(/\s+/g, ' ').slice(0, 60), text: q + (v ? `\n\nGehört zum Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}` : ''), vertragId: v ? v.id : undefined, ...(SPAUF ? {zuAufgabe: SPAUF} : {}), ts: Date.now()});
+  const fertig = sichern('auftraege', j); $('#spText').value = ''; closeSpot(); render();
+  if(SPAUF){ const k = SPAUF, zeigen = () => { if(VIEW && VIEW.k === 'aufgabe' && VIEW.id === k && $('#sheet').classList.contains('on') && ![...document.querySelectorAll('#sBody textarea')].some(x => x.value.trim() || x === document.activeElement)){ const y = $('#sBody').scrollTop; openAufgabe(k); $('#sBody').scrollTop = y; } };
+    zeigen(); fertig.then(zeigen); toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Gesendet. Claude passt diese Aufgabe an, die Antwort erscheint hier.'); return; }
   toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Gesendet, Claude startet gleich. Das Ergebnis findest du unter „Für dich“ bei „Alle Aufträge“.');
 };
 /* Nach unten wischen: Startseite, Ordner und jedes Fenster, wenn der Inhalt ganz oben steht. Am Fensterkopf ziehen schliesst weiterhin. */
@@ -1468,17 +1544,22 @@ $('#sBody').addEventListener('click', e => {
   if(rb){
     const r = reminders.find(x => String(x.id) === rb.dataset.rem); if(!r) return;
     const fertig = !r.done;
-    Object.assign(r, {done: fertig, ts: Date.now(), erledigtAm: fertig ? new Date().toLocaleString('de-DE') : ''});
+    Object.assign(r, {done: fertig, ts: Date.now(), erledigtAm: fertig ? new Date().toLocaleString('de-DE') : '', erledigtDurch: ''});
     rb.closest('.row').classList.toggle('weg', fertig); if(rb.matches('.hk')) rb.setAttribute('aria-pressed', fertig); else rb.textContent = fertig ? 'Rückgängig' : '✓ Erledigt';
     toast(fertig ? 'Erinnerung erledigt.' : 'Erinnerung wieder offen.'); sichern('erinnerungen', r);
     return;
   }
+  const mj = e.target.closest('[data-mailja],[data-mailnein]');
+  if(mj){ const ja = 'mailja' in mj.dataset, k = ja ? mj.dataset.mailja : mj.dataset.mailnein, r = k[0] === 'r', x = (r ? reminders : jobs).find(y => String(y.id) === k.slice(2)); if(!x) return;
+    const jetzt = new Date().toLocaleString('de-DE'), m = x.mailFrage;
+    Object.assign(x, {mailFrage: '', ts: Date.now()}, ja ? {erledigtDurch: `Mail vom ${m.am}: ${m.betreff}`, ...(r ? {done: true, erledigtAm: jetzt} : {nutzerErledigt: true, nutzerErledigtAm: jetzt})} : {});
+    sichern(r ? 'erinnerungen' : 'auftraege', x); toast(ja ? 'Abgehakt. Zurücknehmen kannst du es unter „Für dich“.' : 'Bleibt offen.'); if(ja) zurueck(); else{ const y = $('#sBody').scrollTop; openAufgabe(k); $('#sBody').scrollTop = y; } return; }
   if(e.target.closest('[data-kiba]')){ merken(); openVertrag(KIBA_ID); const s = [...document.querySelectorAll('#sBody h3 .klk')].find(x => x.querySelector('.kt').textContent === 'Quartal abrechnen'); if(s && s.getAttribute('aria-expanded') !== 'true') s.click(); if(s) $('#sBody').scrollTop = s.closest('.sec').offsetTop - 12; return; }
   const au = e.target.closest('[data-aufg]'); if(au && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-aufg]'))){ merken(); openAufgabe(au.dataset.aufg); return; }
   const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ if(e.target.closest('button[data-v]') && NAV.length) zurueck(); else{ merken(); openVertrag(v.dataset.v); } return; }
   const d = e.target.closest('[data-du]');
   if(d && d.matches('.hk')){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(!j) return;   /* Kreis: abhaken und wieder zuruecknehmen */
-    const f = !j.nutzerErledigt; Object.assign(j, {nutzerErledigt: f, nutzerErledigtAm: f ? new Date().toLocaleString('de-DE') : '', ts: Date.now()});
+    const f = !j.nutzerErledigt; Object.assign(j, {nutzerErledigt: f, nutzerErledigtAm: f ? new Date().toLocaleString('de-DE') : '', erledigtDurch: '', ts: Date.now()});
     d.setAttribute('aria-pressed', f); d.closest('.row').classList.toggle('weg', f); sichern('auftraege', j); toast(f ? 'Abgehakt.' : 'Wieder offen.'); return; }
   if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); sichern('auftraege', j); toast('Abgehakt.'); if(VIEW && VIEW.k === 'aufgabe'){ zurueck(); return; } const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
   const a = e.target.closest('[data-antwbtn]');
@@ -1585,8 +1666,27 @@ $('#bLogout').onclick = () => { if(confirm('Abmelden und die App-Daten auf diese
 /* =====================================================================
    Start
    ===================================================================== */
+let STARTET = 0;   /* Zeitpunkt des laufenden Ladens; haengt es laenger als 30 s, darf neu geladen werden */
 async function start(neu){
+  if(STARTET && Date.now() - STARTET < 30e3) return;
+  const lauf = STARTET = Date.now(); $('#hSub').classList.add('laedt');
+  try{ await laden(neu); }finally{ if(STARTET === lauf){ STARTET = 0; $('#hSub').classList.remove('laedt'); } }
+}
+/* Offenes Fenster nach neuen Daten nachziehen: Scrollstelle und aufgeklappte Auftraege bleiben, Eingaben werden nie ueberschrieben */
+const fensterStand = () => { const v = VIEW && VIEW.k === 'vertrag' && vById(VIEW.id); return v ? JSON.stringify([v, jobsZu(v), reminders.filter(r => String(r.ref) === v.id)]) : ''; };
+function fensterNachziehen(vorher){
+  if(!VIEW || !$('#sheet').classList.contains('on') || !['du', 'termine', 'claude', 'vertrag', 'aufgabe'].includes(VIEW.k)) return;
+  if(VIEW.k === 'vertrag' && (VIEW.id === KIBA_ID || !vById(VIEW.id) || fensterStand() === vorher)) return;
+  if($('#sBody').contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || [...document.querySelectorAll('#sBody textarea')].some(x => x.value.trim())) return;
+  const y = $('#sBody').scrollTop, offen = [...document.querySelectorAll('#sBody .row[data-job] > .kj[aria-expanded="true"]')].map(b => b.parentElement.dataset.job);
+  if(VIEW.k === 'vertrag') openVertrag(VIEW.id); else if(VIEW.k === 'aufgabe') openAufgabe(VIEW.id); else openDock(VIEW.k);
+  document.querySelectorAll('#sBody .row[data-job]').forEach(r => { if(offen.includes(r.dataset.job)) r.querySelector('.kj')?.click(); });
+  $('#sBody').scrollTop = y;
+}
+async function laden(neu){
   try{
+    /* zuerst den letzten Stand vom Geraet zeigen, dann im Hintergrund aktualisieren */
+    if(MODE === 'onedrive' && !V.length && !(await SNAP.zeigen())) $('#hSub').textContent = 'Verträge werden geladen …';
     if(MODE === 'onedrive'){
       const r = await AUTH.handleRedirect();
       if(!(await AUTH.token())){
@@ -1596,11 +1696,15 @@ async function start(neu){
       sessionStorage.removeItem('vapp.silent'); $('#login').classList.remove('on');
     }
     if(neu) toast('Lade …');
-    await ladeDaten(); await ladeLayout(); render(); if(wartend()) speichern();
+    const vorher = fensterStand();
+    await ladeDaten(neu); await ladeLayout(LAYNEU);
+    if(SNAP.sichern() || neu){ if(render.intro) $('#grid').classList.remove('intro'); render(); fensterNachziehen(vorher); }
+    if(wartend()) speichern();
     if(neu) toast('Aktualisiert');
   }catch(e){
     if(e.message === 'login'){ await AUTH.vergessen(); $('#login').classList.add('on'); $('#bLogin').onclick = () => AUTH.login('select_account'); return; }
-    $('#hSub').textContent = 'Fehler: ' + e.message; toast(e.message);
+    const text = e instanceof TypeError ? 'Kein Netz' : e.message;
+    if(V.length) toast(text + '. Du siehst den letzten Stand.'); else{ $('#hSub').innerHTML = `Fehler: ${esc(text)} <button class="stand" id="bReload">Nochmal laden ↻</button>`; toast(text); }
   }
 }
 /* App blieb ueber Mitternacht offen: "heute" nachziehen, sonst stimmen "heute/morgen" und die Tageszahlen nicht */
