@@ -76,7 +76,7 @@ html{ background:var(--bg2); }
 .ic img.kachel, .folder .ic .mini img.kachel{ width:100%; height:100%; border-radius:inherit; }
 .ic .ini{ width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:calc(var(--icon) * .56); line-height:1; }
 .app .lbl{ flex:none; font-size:11.5px; line-height:1.2; text-align:center; max-width:calc(var(--icon) + 18px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.5); }
-.app .lbl .tel{ opacity:.8; }
+.app .lbl .tel{ color:rgba(255,255,255,.82); }
 .app.ende .ic{ filter:saturate(.45); }
 .badge{ position:absolute; top:-6px; right:-6px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--red); color:#fff; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.3); z-index:2; }
 .badge.du{ background:var(--orange); }
@@ -111,9 +111,10 @@ html{ background:var(--bg2); }
 .calic span{ display:block; font-size:calc(var(--icon) * .44); font-weight:300; line-height:1.05; text-align:center; letter-spacing:-1px; }
 #dock .app .lbl{ font-size:11px; }
 /* Ordner offen */
-#fol{ position:fixed; inset:0 0 -100px; padding-bottom:100px; z-index:20; display:flex; visibility:hidden; opacity:0; align-items:center; justify-content:center; background:rgba(0,0,0,.25); backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); transition:opacity .3s ease, visibility 0s linear .45s; }
-#fol.on{ visibility:visible; opacity:1; transition:opacity .3s ease, visibility 0s; }
-#fol .panel{ width:min(92vw,560px); padding:16px 16px 22px; }   /* kein Zoom: iOS zeichnete den Kasten danach abgeschnitten */
+#fol{ position:fixed; inset:0 0 -100px; padding-bottom:100px; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.25); backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); }
+#fol.on{ display:flex; }   /* ohne Ein- und Ausblenden: iOS zeichnete Kasten und Namen sonst unvollstaendig */
+#fol .lbl{ overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; -webkit-hyphens:auto; hyphens:auto; max-width:calc(var(--icon) + 34px); text-shadow:none; }
+#fol .panel{ width:min(92vw,560px); padding:16px 16px 22px; }
 #fol .fname{ font-size:28px; font-weight:700; text-align:center; margin:0 0 16px; text-shadow:0 1px 3px rgba(0,0,0,.4); }
 #fol input.fname{ width:100%; background:rgba(255,255,255,.2); border:0; border-radius:12px; color:#fff; padding:6px 10px; }
 #fol .box{ background:var(--glass); border-radius:34px; padding:22px 14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; max-height:62vh; }
@@ -939,7 +940,7 @@ function appHtml(x){
   if(typeof x === 'string'){
     const v = vById(x); if(!v) return '';
     const n = badgeOf(v), du = duOf(v);
-    return `<div class="app${v.fremd ? ' fremd' : ''}${v.ende ? ' ende' : ''}" data-id="${esc(v.id)}"><div class="ic">${iconInner(v)}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(kurzName(v))}${telArt(v)}</div></div>`;
+    return `<div class="app${v.fremd ? ' fremd' : ''}${v.ende ? ' ende' : ''}" data-id="${esc(v.id)}"><div class="ic">${iconInner(v)}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(symbolName(v))}${telArt(v)}</div></div>`;
   }
   const vs = x.ids.map(vById).filter(v => v && (EDIT || sichtbar(v)));
   const n = vs.reduce((s, v) => s + badgeOf(v), 0), du = vs.reduce((s, v) => s + duOf(v), 0);
@@ -948,6 +949,11 @@ function appHtml(x){
 function kurzName(v){
   const n = String(v.anbieter).replace(/\s*\((.*?)\)\s*/g, ' ').replace(/\b(GmbH|AG|SE|VVaG|a\.G\.|eG|KG)\b\.?/g, '').replace(/\s+/g, ' ').trim();
   return /[A-Za-zÄÖÜäöü0-9]/.test(n) ? n : String(v.art || 'Vertrag').split(/[\s(,/–-]+/).filter(Boolean).slice(0, 2).join(' ');
+}
+/* Name unter dem Symbol: hoechstens rund 44 Zeichen, an einer Wortgrenze gekuerzt */
+function symbolName(v){
+  const n = kurzName(v); if(n.length <= 44) return n;
+  return n.slice(0, 40).replace(/[\s\/,–-]+\S*$/, '') + ' …';
 }
 /* Mehrere Vertraege desselben Telefonanbieters: zweite Zeile unter dem Symbol nennt Handy oder Festnetz */
 function telArt(v){
@@ -975,9 +981,9 @@ function renderFolder(){
   if(!f){ closeFolder(); return; }
   $('#folName').innerHTML = EDIT ? `<input class="fname" id="folInput" value="${esc(f.name)}">` : `<div class="fname">${esc(f.name)}</div>`;
   $('#folBox').innerHTML = f.ids.filter(i => EDIT || sichtbar(vById(i))).map(appHtml).join('') || '<div style="opacity:.8;padding:10px">Leer</div>';
+  $('#fol').classList.add('on');
   const box = $('#folBox'); box.classList.remove('lang'); box.classList.toggle('lang', box.scrollHeight > box.clientHeight + 1);
   $('#folHint').textContent = EDIT ? 'Symbol aus dem Feld ziehen = aus dem Ordner nehmen' : '';
-  $('#fol').classList.add('on');
   const inp = $('#folInput'); if(inp) inp.onchange = () => { f.name = inp.value.trim() || f.name; speichereLayout(); render(); };
 }
 function openFolder(id){
