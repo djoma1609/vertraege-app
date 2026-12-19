@@ -75,7 +75,7 @@ html{ background:var(--bg2); }
 .ic img{ width:76%; height:76%; object-fit:contain; border-radius:6px; }
 .ic img.kachel, .folder .ic .mini img.kachel{ width:100%; height:100%; border-radius:inherit; }
 .ic .ini{ width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:calc(var(--icon) * .56); line-height:1; }
-.app .lbl{ font-size:11.5px; line-height:1.2; text-align:center; max-width:calc(var(--icon) + 18px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+.app .lbl{ flex:none; font-size:11.5px; line-height:1.2; text-align:center; max-width:calc(var(--icon) + 18px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.5); }
 .app .lbl .tel{ opacity:.8; }
 .app.ende .ic{ filter:saturate(.45); }
 .badge{ position:absolute; top:-6px; right:-6px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--red); color:#fff; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.3); z-index:2; }
@@ -113,11 +113,11 @@ html{ background:var(--bg2); }
 /* Ordner offen */
 #fol{ position:fixed; inset:0 0 -100px; padding-bottom:100px; z-index:20; display:flex; visibility:hidden; opacity:0; align-items:center; justify-content:center; background:rgba(0,0,0,.25); backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); transition:opacity .3s ease, visibility 0s linear .45s; }
 #fol.on{ visibility:visible; opacity:1; transition:opacity .3s ease, visibility 0s; }
-#fol .panel{ width:min(92vw,560px); padding:16px 16px 22px; transform:scale(.25); transition:transform .5s var(--spring); }
-#fol.on .panel{ transform:none; }
+#fol .panel{ width:min(92vw,560px); padding:16px 16px 22px; }   /* kein Zoom: iOS zeichnete den Kasten danach abgeschnitten */
 #fol .fname{ font-size:28px; font-weight:700; text-align:center; margin:0 0 16px; text-shadow:0 1px 3px rgba(0,0,0,.4); }
 #fol input.fname{ width:100%; background:rgba(255,255,255,.2); border:0; border-radius:12px; color:#fff; padding:6px 10px; }
-#fol .box{ background:var(--glass); border-radius:34px; padding:22px 14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; max-height:62vh; overflow-y:auto; overscroll-behavior:contain; }
+#fol .box{ background:var(--glass); border-radius:34px; padding:22px 14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; max-height:62vh; }
+#fol .box.lang{ overflow-y:auto; overscroll-behavior:contain; }   /* nur scrollbar, wenn der Inhalt nicht passt */
 #fol .hint{ text-align:center; font-size:12px; opacity:.85; margin-top:10px; }
 /* Sheet (Detail, Listen) */
 #sheet{ position:fixed; inset:0; z-index:30; visibility:hidden; background:rgba(0,0,0,0); transition:background .4s ease, visibility 0s linear .5s; }
@@ -975,14 +975,12 @@ function renderFolder(){
   if(!f){ closeFolder(); return; }
   $('#folName').innerHTML = EDIT ? `<input class="fname" id="folInput" value="${esc(f.name)}">` : `<div class="fname">${esc(f.name)}</div>`;
   $('#folBox').innerHTML = f.ids.filter(i => EDIT || sichtbar(vById(i))).map(appHtml).join('') || '<div style="opacity:.8;padding:10px">Leer</div>';
+  const box = $('#folBox'); box.classList.remove('lang'); box.classList.toggle('lang', box.scrollHeight > box.clientHeight + 1);
   $('#folHint').textContent = EDIT ? 'Symbol aus dem Feld ziehen = aus dem Ordner nehmen' : '';
   $('#fol').classList.add('on');
   const inp = $('#folInput'); if(inp) inp.onchange = () => { f.name = inp.value.trim() || f.name; speichereLayout(); render(); };
 }
 function openFolder(id){
-  /* Ordner zoomt aus seinem Symbol auf */
-  const el = [...document.querySelectorAll('#grid [data-f]')].find(x => x.dataset.f === id), p = $('#fol .panel');
-  if(el){ const r = el.getBoundingClientRect(); p.style.transformOrigin = `${r.left + r.width / 2 - p.offsetLeft}px ${r.top + r.height / 2 - p.offsetTop}px`; }
   OPENF = id; document.body.classList.add('fol-on'); renderFolder();
 }
 function closeFolder(){ OPENF = null; document.body.classList.remove('fol-on'); $('#fol').classList.remove('on'); }
